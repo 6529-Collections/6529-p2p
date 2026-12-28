@@ -444,7 +444,7 @@ mod tests {
         let err = wrap(&key, &aad, &too_big, &MESSAGE_BUCKETS, [3u8; 12]).unwrap_err();
         assert_eq!(err.code, Code::TooLarge);
         assert_eq!(max_payload(&MESSAGE_BUCKETS), 65504);
-        assert_eq!(max_payload(&ENTRY_BUCKETS), 2097152 - 32);
+        assert_eq!(max_payload(&ENTRY_BUCKETS), 12582912 - 32);
     }
 
     #[test]
