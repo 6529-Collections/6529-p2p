@@ -14,6 +14,15 @@ function auditRounds(series) {
       ),
     )
   const summary = read('summary')
+  if (series === 'rebuilt') {
+    for (const [key, file] of Object.entries({
+      engine: 'src/engine.wasm',
+      bindings: 'src/glue.mjs',
+      mailboxExample: 'ai/wave_mail.rs',
+    })) {
+      assert.equal(summary.build[key], digest(source(file)))
+    }
+  }
   const stats = {
     startsEach: 0,
     interruptedPages: 0,
@@ -38,6 +47,10 @@ function auditRounds(series) {
   let last = 0
   for (const [i, rec] of summary.accepted.entries()) {
     const r = read('round-' + (i + 1))
+    if (series === 'rebuilt') {
+      const file = 'results/rebuilt/round-' + (i + 1) + '.json'
+      assert.equal(digest(source(file)), rec.projectionSha256)
+    }
     assert.equal(rec.round, i + 1)
     assert.equal(r.round, rec.round)
     assert.equal(r.source, rec.sha256)
@@ -178,3 +191,4 @@ function auditBuilds() {
 
 auditBuilds()
 auditRounds('installed')
+auditRounds('rebuilt')

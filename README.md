@@ -89,7 +89,7 @@ npm run check
 | `npm test` | Application signatures, device grant replacement, membership framing, discovery encoding and startup handshake |
 | `npm run test:example` | The [spreadsheet example](docs/application-guide.md) across two browsers |
 | `npm run test:driver` | Worker exits before and after a write, with no implicit command replay |
-| `npm run test:evidence` | Aggregate arithmetic from the [redacted installed-client records](results/installed/) |
+| `npm run test:evidence` | Pinned engine and [both installed-client series](results/README.md) |
 | `npm run test:browser` | The standalone demo, receipts, reloads, mailbox retries and rediscovery |
 | `npm run test:mesh` | Three local browsers, a broken edge, repair and traffic after the helper disconnects |
 
@@ -105,12 +105,14 @@ messages.
 
 ## What the evidence supports
 
-The [five installed-client rounds](results/README.md) used a Linux Chromium
-PWA and a Windows WebView2 development host on separate cloud machines in
-one region. The tests included outages of roughly two to ten minutes. They
-recorded 20 offline deliveries with a surviving copy, 20 rediscoveries and
-150 messages after the third peer disconnected. Initial pairing and test
-control came from the harness.
+The [five new rounds](results/rebuilt/README.md) used the [reproducible
+engine](results/engine/README.md) in a Linux Chromium PWA and a Windows
+WebView2 development host on separate cloud machines in one region. All
+five passed on the first full attempt. They recorded 20 offline deliveries
+with a surviving copy, 20 rediscoveries and 150 messages after the third
+peer disconnected. The longest outage in each mode exceeded ten minutes.
+Initial pairing and test control came from the harness. The [first five
+rounds](results/README.md) remain separate evidence for the earlier engine.
 
 The [auditor](scripts/audit.mjs) recomputes the reported totals and
 percentiles. It cannot independently establish the network topology or
