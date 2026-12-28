@@ -39,7 +39,7 @@ async function engine(raw) {
   ).arrayBuffer()
   ok(
     (await sha(raw)) ===
-      'dfe82fadb4691d6540691cad684cfa366d378f5934d58c9c25fb3629513ce9fe',
+      '4f0209df1aa451cfb693b84c4f095340b39fbb69361595082c511b98008dd22e',
     'engine',
   )
   await init({ module_or_path: new Uint8Array(raw) })

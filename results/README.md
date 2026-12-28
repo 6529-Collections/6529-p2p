@@ -1,6 +1,12 @@
 # Test results
 
-## Five installed-client rounds · 28 December 2026 UTC
+[Reproducible engine builds and controls](engine/README.md)
+
+## Latest series · 28 December 2026, 10:35–11:46 UTC
+
+[Five more installed-client rounds](rebuilt/README.md) tested the rebuilt engine on separate Windows and Linux machines. Both modes passed outages up to 605 seconds. The original records below are unchanged.
+
+## Original five installed-client rounds · 28 December 2026, 07:48–08:59 UTC
 
 **All five full attempts passed.** These were development clients running synthetic conversations between an installed Chromium PWA on Ubuntu 24.04 and a Windows Tauri debug host with WebView2. They used separate cloud machines, public addresses and VPCs in one region. Each round started with clean profiles and reopened those profiles within the round.
 
@@ -47,7 +53,7 @@ On Windows with Node 24.16.0 and Chromium 159.0.8154.6, `npm run check` passed s
 | Mailbox | Both modes recovered a lost response, reloaded, deduplicated and reconnected in both directions |
 | Local group | 37 messages per mode, including 30 after the helper disconnected |
 
-The local mesh run replaced three unqualified links before application traffic. Local ICE selection can vary. The test reports each replacement and fails if it cannot establish a qualifying path. Separately, two Rust AI processes on loopback passed the mailbox checks. [Rebuilding the engine](../specs/reproduction.md) matched the JS bindings and passed message exchange with the retained engine. Byte-for-byte WebAssembly reproduction remains open.
+The local mesh run replaced three unqualified links before application traffic. Local ICE selection can vary. The test reports each replacement and fails if it cannot establish a qualifying path. Separately, two Rust AI processes on loopback passed the mailbox checks. [Rebuilding the engine](../specs/reproduction.md) matched the JS bindings and passed message exchange with the retained engine. The initial builds differed byte for byte. The [corrected build procedure](../specs/reproduction.md#why-the-old-builds-differed) now enforces equality with the replacement engine.
 
 ## Other experiments with different topologies
 

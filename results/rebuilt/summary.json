@@ -1,0 +1,117 @@
+{
+  "accepted": [
+    {
+      "round": 1,
+      "perModeOfflineMs": {
+        "private": 125348,
+        "public": 125344
+      },
+      "backgroundProbes": {
+        "private": 148,
+        "public": 146
+      },
+      "group": "private",
+      "sha256": "f6bc33f208c207e990f4acfaa82e8e4d6db5107769cf6fd6438f5ddb807e82df",
+      "projectionSha256": "64a692c1566885a39040a1e930439afb57ddaa66c1d552b2b3634dc41d5f0c0b"
+    },
+    {
+      "round": 2,
+      "perModeOfflineMs": {
+        "private": 185361,
+        "public": 185339
+      },
+      "backgroundProbes": {
+        "private": 148,
+        "public": 148
+      },
+      "group": "public",
+      "sha256": "8377f72511c34e3e75ed87c21de6b2b35b63992783406d0705249016154cf8b8",
+      "projectionSha256": "37d4bc8e9d1e62afa7acd3790a68f113954a4bf66e228051c2723adc385f367a"
+    },
+    {
+      "round": 3,
+      "perModeOfflineMs": {
+        "private": 245334,
+        "public": 245354
+      },
+      "backgroundProbes": {
+        "private": 148,
+        "public": 146
+      },
+      "group": "private",
+      "sha256": "64ddcf90e609317968532808e5ae370c23ec24bda2fb5bd7227e8b5b2e558c47",
+      "projectionSha256": "d278018cda3d7520e68bb384bb64426895d6a841d2cd755f1b5c68ea813237e4"
+    },
+    {
+      "round": 4,
+      "perModeOfflineMs": {
+        "private": 365336,
+        "public": 365347
+      },
+      "backgroundProbes": {
+        "private": 144,
+        "public": 148
+      },
+      "group": "public",
+      "sha256": "d5f6351e9e8f228db346c03cf9a7d5b535d4c762b1565c5a9f55bce8a12ddfda",
+      "projectionSha256": "745e33ed6ff2e940b54b4b915788f9321c400737c2d29a6fa32e558d2dad6e20"
+    },
+    {
+      "round": 5,
+      "perModeOfflineMs": {
+        "private": 605337,
+        "public": 605337
+      },
+      "backgroundProbes": {
+        "private": 148,
+        "public": 148
+      },
+      "group": "private",
+      "sha256": "a4b3b3742da2d95d65b80251dcd4ff6d9d81df0ca1a0955911666718119fde30",
+      "projectionSha256": "dee859d73a9e015819168770345ea406f11e8f48280d840dbb59bb125aa7d617"
+    }
+  ],
+  "failedFullAttempts": [],
+  "metrics": {
+    "startsEach": 75,
+    "interruptedPages": 10,
+    "driverExitsRecovered": 10,
+    "rediscovered": 20,
+    "delivered": 20,
+    "injectedCuts": 60,
+    "aiLinks": 80,
+    "backgroundSessions": 20,
+    "groupMessages": 185,
+    "groupNegotiations": 58,
+    "linkReplacements": 0
+  },
+  "probeMs": {
+    "private": {
+      "samples": 736,
+      "p50": 27,
+      "p95": 35,
+      "p99": 38,
+      "max": 47
+    },
+    "public": {
+      "samples": 736,
+      "p50": 6,
+      "p95": 9,
+      "p99": 10,
+      "max": 23
+    }
+  },
+  "last": {
+    "at": "2026-12-28T11:47:01.138094+00:00",
+    "action": "retired",
+    "verified": true
+  },
+  "build": {
+    "engine": "4f0209df1aa451cfb693b84c4f095340b39fbb69361595082c511b98008dd22e",
+    "bindings": "c1efa7b6543c787f59b8f8ef9cf93e3dfb0b9d095db61066cc59915fccb3f55b",
+    "mailboxExample": "e524e7a3f44f8180d7488e858ccba779ed09e6e71b2deb06959655739279facb",
+    "windowsHost": "3cb4f837f31a3c3812572f5ade7df77edd7d9601825744458bbbeff43ecf7192",
+    "linuxPackage": "4f76109805f641204436d7d1d5475ad392db50a9b8ef8a1937c4eb8801752a33",
+    "controllerManifest": "746949387176d7f9263aa2b0617231d4eddafc20629959a2548feaeb8ea875cd"
+  }
+}

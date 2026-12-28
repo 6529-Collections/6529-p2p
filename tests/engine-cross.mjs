@@ -17,7 +17,7 @@ const candidate = await import('../src/glue.mjs?candidate')
 const pinned = readFileSync(new URL('../src/engine.wasm', import.meta.url))
 assert.equal(
   createHash('sha256').update(pinned).digest('hex'),
-  'dfe82fadb4691d6540691cad684cfa366d378f5934d58c9c25fb3629513ce9fe',
+  '4f0209df1aa451cfb693b84c4f095340b39fbb69361595082c511b98008dd22e',
 )
 await baseline.default({ module_or_path: new Uint8Array(pinned) })
 await candidate.default({

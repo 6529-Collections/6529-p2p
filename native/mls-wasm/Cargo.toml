@@ -59,4 +59,4 @@ inherits = "release"
 opt-level = 3
 
 [patch.crates-io]
-openmls_traits = { path = "../../openmls_traits-0.6.0" }
+openmls_traits = { path = "./openmls_traits-0.6.0" }
