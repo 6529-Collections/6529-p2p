@@ -1,0 +1,15 @@
+node_modules/
+dist/
+target/
+.env*
+*.log
+*.pem
+*.key
+*.sqlite*
+__pycache__/
+.DS_Store
+test-results/
+playwright-report/
+*.har
+*.trace
+/profiles/

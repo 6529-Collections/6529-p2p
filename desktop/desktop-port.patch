@@ -1,0 +1,92 @@
+--- a/src-tauri/src/web_server/origin.rs
++++ b/src-tauri/src/web_server/origin.rs
+@@ -326,6 +326,10 @@
+   let empty_pin = old.is_none() && is_empty_file(&pin);
+   let saved = if empty_pin { None } else { read_port(&pin)? };
+   let port = if let Some(port) = saved.or(old) {
++    if !web_port(port) {
++      log(&format!("the webview blocks saved port {port}"));
++      return Err("The browser blocks this installation’s saved port. Your local data is unchanged. Keep this installation and contact support.".into());
++    }
+     is_free(port).map_err(|kind| unavailable(port, kind, &log))?;
+     port
+   } else {
+@@ -379,6 +383,16 @@
+   Ok(port)
+ }
+
++// A successful TCP bind does not imply the webview can load that origin.
++// Fetch standard, section 2.9, restricted ports within FALLBACK_PORTS.
++fn web_port(port: u16) -> bool {
++  FALLBACK_PORTS.contains(&port)
++    && !matches!(
++      port,
++      3659 | 4045 | 4190 | 5060 | 5061 | 6000 | 6566 | 6665..=6669 | 6679 | 6697
++    )
++}
++
+ /// Probe just the saved port, or choose a free port on the first run.
+ pub fn pick_port(
+   remembered: Option<u16>,
+@@ -386,7 +400,7 @@
+   mut is_free: impl FnMut(u16) -> bool,
+ ) -> Option<u16> {
+   if let Some(port) = remembered {
+-    return (FALLBACK_PORTS.contains(&port) && is_free(port)).then_some(port);
++    return (web_port(port) && is_free(port)).then_some(port);
+   }
+   let span = u64::from(FALLBACK_PORTS.end() - FALLBACK_PORTS.start()) + 1;
+   let mut x = seed | 1;
+@@ -400,13 +414,51 @@
+   std::iter::once(PREFERRED_PORT)
+     .chain(random)
+     .chain(FALLBACK_PORTS)
+-    .find(|&p| is_free(p))
++    .find(|&p| web_port(p) && is_free(p))
+ }
+
+ #[cfg(test)]
+ mod tests {
+   use super::*;
+   use std::sync::atomic::{AtomicUsize, Ordering};
++
++  #[test]
++  fn browser_restricted_ports_never_reach_the_listener_probe() {
++    let blocked = [
++      3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697,
++    ];
++    for port in FALLBACK_PORTS {
++      assert_eq!(web_port(port), !blocked.contains(&port));
++    }
++    for seed in 0..5001 {
++      let next = pick_port(None, seed, |port| {
++        assert!(!blocked.contains(&port));
++        port != PREFERRED_PORT
++      });
++      assert!(next.is_some());
++    }
++    assert_eq!(pick_port(None, 0, |p| blocked.contains(&p)), None);
++    for port in blocked {
++      assert_eq!(pick_port(Some(port), 0, |_| panic!()), None);
++    }
++  }
++
++  #[test]
++  fn blocked_saved_origin_is_reported_without_replacing_either_record() {
++    for port in [4045, 6000] {
++      with_dirs(|data, local| {
++        let value = port.to_string();
++        for file in [PORT_FILE, PIN_FILE] {
++          fs::write(data.join(file), &value).unwrap();
++        }
++        let err = with_probe(data, local, None, 0, |_| panic!()).unwrap_err();
++        assert!(err.contains("browser blocks"));
++        for file in [PORT_FILE, PIN_FILE] {
++          assert_eq!(fs::read_to_string(data.join(file)).unwrap(), value);
++        }
++      });
++    }
++  }
+
+   fn with_dirs(test: impl FnOnce(&Path, &Path)) {
+     static NEXT: AtomicUsize = AtomicUsize::new(0);

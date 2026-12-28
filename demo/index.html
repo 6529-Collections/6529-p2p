@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SCRIPT_HASH' blob: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>6529 • Direct pair lab</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1015;color:#f3f6fa;font:16px/1.48 system-ui;margin:auto;padding:32px 18px;max-width:700px}
+small,label,footer{font-size:.88rem;color:#acb9c9}header,.buttons{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}b{letter-spacing:.14em;font:700 14px monospace;color:#a1e8c3}
+h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.035em;line-height:1.1;margin:28px 0 12px}
+section{padding:20px;background:#131b25;border:1px solid #293443;border-radius:15px;margin:16px 0}
+button,select,input,textarea{font:inherit;border-radius:9px;padding:11px 15px;background:#1b2734;border:1px solid #364758;color:inherit;max-width:100%}
+button{cursor:pointer;font-weight:650}button.primary{color:#0c1913;background:#a1e8c3;border-color:transparent}
+button:disabled{opacity:.42;cursor:default}button:hover:enabled{filter:brightness(1.15)}input,textarea{width:100%;background:#090f16;margin:7px 0}
+textarea{font:13px/1.45 monospace;resize:vertical}code{font-size:clamp(15px,3vw,23px);color:#a1e8c3;display:block;margin-bottom:15px}
+#messages{display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:145px;max-height:45vh;margin-bottom:12px}
+#messages div{padding:10px 15px;overflow-wrap:anywhere;white-space:pre-wrap;border-radius:13px;background:#243142;max-width:85%;align-self:flex-start}
+#messages .mine{background:#215040;align-self:flex-end}#status{color:#b5cef3}footer{margin-top:24px}p{margin:10px 0 16px}
+</style>
+<header><b>6529 / DIRECT LAB</b><button id="leave">Reset</button></header>
+<h1>Test a direct connection</h1>
+<p id="status" role="status">Choose the same mode and network option on both devices.</p>
+<section id="start">
+<label for="mode">Mode</label>
+<select id="mode"><option value="public">Public • signed</option><option value="private">Private • MLS</option></select>
+<p><label for="network">Network</label>
+<select id="network"><option value="lan">Local only</option><option value="internet">Different networks · use STUN</option></select></p>
+<small>Different networks shares your address with Cloudflare for discovery and with your peer. Keep invitations and answers private. No delivery server or automatic fallback.</small>
+<p>One person creates the invitation. The other answers it. Exchange the codes through a trusted channel, then compare the safety code in person or by voice.</p>
+<div class="buttons"><button class="primary" id="offer">Create invitation</button><button id="answer">Answer invitation</button></div>
+</section>
+<section id="pair" hidden>
+<div id="outbox" hidden><label for="out" id="outTitle"></label><textarea readonly rows="3" id="out" spellcheck="false"></textarea><button id="copy">Copy</button></div>
+<div id="inbox" hidden><p></p><label for="in" id="inTitle"></label><textarea id="in" rows="3" autocomplete="off" spellcheck="false" autocapitalize="off"></textarea><button class="primary" id="accept">Continue</button></div>
+</section>
+<section hidden id="check"><p>Compare every block with your peer. If they differ, reset. Both people must confirm within 30 seconds of each other.</p><code id="safety"></code><button class="primary" id="confirm">The codes match</button></section>
+<section id="proof" hidden><strong id="summary"></strong><p id="counts" role="status"></p>
+<button id="report">Copy test result</button><small id="copyState"></small><textarea hidden readonly id="evidence"></textarea></section>
+<section hidden id="chat"><div id="messages" role="log"></div>
+<button id="probe" class="primary">Send a test message</button>
+<p>Send one each way. Check that both verified receipt counts increase.</p><label for="text">Or enter a short test message</label><input id="text" autocomplete="off" maxlength="300" placeholder="Test text only"><div class="buttons"><button class="primary" id="post">Send</button><button id="end">Leave</button></div></section>
+<footer>Experimental local session. No account, server history or automatic reconnection. Pair only with someone you trust. A direct connection can reveal network addresses. If the direct link fails, reset on both devices and pair again. The AI peer experiment runs separately. Reset erases the visible conversation. Keep both windows open and use synthetic messages only.</footer>
+<script>BOOT_SCRIPT</script></html>

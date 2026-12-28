@@ -1,0 +1,104 @@
+{
+  "accepted": [
+    {
+      "round": 1,
+      "perModeOfflineMs": {
+        "private": 125360,
+        "public": 125351
+      },
+      "backgroundProbes": {
+        "private": 146,
+        "public": 148
+      },
+      "group": "private",
+      "sha256": "2b2061bb977ba1f496bf30948a13e289fc4c9ce8bd0a01436b79ba3fc05917fa"
+    },
+    {
+      "round": 2,
+      "perModeOfflineMs": {
+        "private": 185355,
+        "public": 185354
+      },
+      "backgroundProbes": {
+        "private": 142,
+        "public": 148
+      },
+      "group": "public",
+      "sha256": "48c664b95e9474ecda43f1108028f366dc791fd2c397926c084ec544725f0ae1"
+    },
+    {
+      "round": 3,
+      "perModeOfflineMs": {
+        "private": 245348,
+        "public": 245356
+      },
+      "backgroundProbes": {
+        "private": 148,
+        "public": 148
+      },
+      "group": "private",
+      "sha256": "dd73a91a4103ff0694c7f32d5c5f86ee8510723732fa98516fbc2349d19fd269"
+    },
+    {
+      "round": 4,
+      "perModeOfflineMs": {
+        "private": 365363,
+        "public": 365364
+      },
+      "backgroundProbes": {
+        "private": 144,
+        "public": 148
+      },
+      "group": "public",
+      "sha256": "d56963d3d90a7b7100d18284876018fd7fa31440c06c9e53b667c1a2f331df47"
+    },
+    {
+      "round": 5,
+      "perModeOfflineMs": {
+        "private": 605374,
+        "public": 605352
+      },
+      "backgroundProbes": {
+        "private": 148,
+        "public": 146
+      },
+      "group": "private",
+      "sha256": "cd3185b44c1a1fe19fdf56ef5cbe5508575d609c0f9c5fdc9f9e6674a438e8eb"
+    }
+  ],
+  "failedFullAttempts": [],
+  "metrics": {
+    "startsEach": 75,
+    "interruptedPages": 10,
+    "driverExitsRecovered": 10,
+    "rediscovered": 20,
+    "delivered": 20,
+    "injectedCuts": 60,
+    "aiLinks": 80,
+    "backgroundSessions": 20,
+    "groupMessages": 185,
+    "groupNegotiations": 58,
+    "linkReplacements": 0
+  },
+  "probeMs": {
+    "private": {
+      "samples": 728,
+      "p50": 28,
+      "p95": 36,
+      "p99": 44,
+      "max": 1016
+    },
+    "public": {
+      "samples": 738,
+      "p50": 6,
+      "p95": 8,
+      "p99": 10,
+      "max": 18
+    }
+  },
+  "last": {
+    "at": "2026-12-28T08:59:53.219334+00:00",
+    "action": "retired",
+    "verified": true
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@6529/p2p",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs && node tests/discovery.cjs",
+    "test:browser": "npm run build && node tests/browser.cjs && node tests/restart.cjs",
+    "test:evidence": "node scripts/audit.mjs",
+    "test:driver": "node tests/driver.cjs",
+    "test:mesh": "node tests/mesh.cjs",
+    "check": "npm test && npm run test:driver && npm run test:evidence && npm run test:browser && npm run test:mesh"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.1",
+    "@noble/post-quantum": "0.8.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1",
+    "prettier": "3.8.3"
+  }
+}

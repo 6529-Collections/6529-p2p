@@ -1,0 +1,12 @@
+{
+  "platform": "linux",
+  "version": "v22.22.1",
+  "controller": "cc0682577fdb4f7ea686509a3991b17902509147d59dd58868fa707a8b863b11",
+  "worker": "c3ca3b91b5749aac329ad75afd22ba76d84ec3b0332980b30d094dc0a7cf24bf",
+  "exitsBefore": 10,
+  "exitsAfter": 10,
+  "uncaught": 10,
+  "failedEvaluations": 10,
+  "committed": 10,
+  "replays": 0
+}
