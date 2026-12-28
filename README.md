@@ -239,24 +239,32 @@ The optional `npm run test:engine` command builds the MLS engine twice from sour
 
 ## Testing and performance
 
-The [latest five rounds](results/rebuilt/README.md) ran on 28 December 2026 with an installed Linux Chromium PWA and a Windows Tauri development build using WebView2. The machines were on separate cloud networks in one region. Each round began with fresh profiles and reused those profiles across restarts. All five full rounds passed on the first attempt.
+We have tested direct delivery in groups of up to three peers and relay-assisted delivery with up to 8,000 devices. In the largest public experiment, a controller sent one copy of each event to each regional relay. In the direct experiments, the test harness supplied the initial invitations. The peers established their own connections and exchanged messages without a relay.
 
-Each round queued one message in each direction in both modes. The tests interrupted receipt storage and cleanup 60 times across the series. The receiving applications applied all 20 queued messages once each. The longest interruption was 605.337 seconds in each mode. A stored copy survived every interruption.
+| Experiment | What we measured |
+| --- | --- |
+| [Direct connections and recovery](results/history.md#direct-connections-and-recovery) | In a run lasting nearly seven hours, peers recovered 300 queued messages across 75 cycles. Three cycles required a retry. In a separate restrictive NAT test, both direct connections failed and the clients used mailboxes. |
+| [Installed Web and Desktop clients](results/history.md#installed-web-and-desktop-clients) | Across two five-round series, recipients applied all 40 queued messages once each despite 120 interruptions. At least one copy survived each interruption. In the group tests, two peers exchanged 300 further messages after the third peer disconnected. |
+| [Public message distribution](results/history.md#public-message-distribution) | Five rounds with 8,000 simulated readers on one machine verified 1,120,000 deliveries. In a separate MySQL experiment, 8,000 clients reconnected through one port in 4.56–5.64 seconds per round. |
+| [Six hours across four regions](results/history.md#six-hours-across-four-regions) | Eight relays served 8,000 simulated subscribers. All subscribers eventually received all 326,732 signed events. At one point the slowest subscriber fell 4,130 events behind. |
+| [Encrypted groups](results/history.md#encrypted-groups) | Five rounds began with 8,000 members in one group. Recipients verified 4,868,590 deliveries across 15 membership changes. Updating the keys of every remaining member took a median of 46.74 seconds. |
 
-The clients completed 20 rediscoveries. The tests stopped both Rust mailbox processes before measuring direct traffic. During the measurements both application windows were hidden and unfocused. Round-trip times include route checks, verification and local state persistence.
+A complete history at the end of a test says little about how long people waited. During repeated removals from an encrypted group, the 95th percentile time from transmission until the other client read the message was 2.91 seconds. Including the time a message spent in the local send queue raised the estimate to 137.18 seconds.
 
-| Mode | Samples | Median | p95 | p99 | Maximum |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Signed public | 736 | 6 ms | 9 ms | 10 ms | 23 ms |
-| Encrypted private | 736 | 27 ms | 35 ms | 38 ms | 47 ms |
+### Direct round-trip latency
 
-The hidden clients exchanged roughly one probe per second. These measurements describe latency at that rate. They do not establish maximum throughput. The [earlier series](results/README.md) recorded a private maximum of 1,016 ms. The cause of that delay remains unknown.
+On 28 December 2026 we ran the same installed-client experiment with the original and rebuilt WebAssembly engines. An installed Chromium PWA on Linux and a Windows Tauri development build using WebView2 ran on separate cloud networks in one region. Both mailbox processes stopped before measurement. Both application windows were hidden and unfocused. Each probe included route checks, verification and local storage.
 
-In the group repair test, a third browser forwarded one event and helped the other two members replace their broken link. After the helper disconnected, the remaining members exchanged 30 further messages per round and agreed on the final history digest.
+| Engine | Mode | Samples | Median | p95 | p99 | Maximum |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [Original](results/README.md) | Signed public | 738 | 6 ms | 8 ms | 10 ms | 18 ms |
+| [Rebuilt](results/rebuilt/README.md) | Signed public | 736 | 6 ms | 9 ms | 10 ms | 23 ms |
+| [Original](results/README.md) | Encrypted private | 728 | 28 ms | 36 ms | 44 ms | 1,016 ms |
+| [Rebuilt](results/rebuilt/README.md) | Encrypted private | 736 | 27 ms | 35 ms | 38 ms | 47 ms |
 
-The [auditor](scripts/audit.mjs) recomputes the reported counts and percentiles from the [redacted round records](results/rebuilt/). Verifying those records does not rerun the network experiment. The repository excludes the original machine images, controllers and private logs.
+The clients exchanged roughly one probe per second. These runs establish neither maximum throughput nor delivery during device sleep. Two private Desktop probes took 1,016 ms in the original series. We have not identified the cause or established that rebuilding the engine resolved it.
 
-In a separate [reproducibility check](results/engine/README.md), five clean builds on the reference Windows toolchain produced byte-identical WebAssembly binaries. The rebuilt and committed engines exchanged authenticated private messages in both directions.
+The [testing history](results/history.md) explains the workloads, failure cases and limits of each comparison. The [auditor](scripts/audit.mjs) recomputes the installed-client results from the records in this repository. The earlier load tests are documented from separate lab reports. The [build report](results/engine/README.md) documents five byte-identical WebAssembly builds and the interoperability checks between engines.
 
 ## Known limitations and open problems
 
@@ -264,7 +272,7 @@ In a separate [reproducibility check](results/engine/README.md), five clean buil
 - **Delivery.** If a mailbox discards the last copy before the recipient retrieves it, the message is lost. The Rust example limits each store to 32 files and checks for files at least 20 minutes old when handling requests.
 - **Concurrent updates.** The mailbox and group protocols prescribe the next author. They cannot merge two histories that advanced independently during a partition.
 - **Revocation and recovery.** An isolated device cannot learn about a removal until it receives an authenticated update. Restoring an old browser profile can also restore old keys and counters. A deployment needs an independent way to detect rollback.
-- **Scale and operator cost.** The largest direct group documented here has three members. The earlier 8,000-device workload used a different relay topology. We still need measurements of per-peer bandwidth, storage and connection counts as groups grow.
+- **Scale and operator cost.** The largest direct group documented here has three members. The 8,000-device experiments used forwarding trees or relays. We still need measurements of per-peer bandwidth, storage and connection counts as groups grow.
 
 ## Roadmap
 
