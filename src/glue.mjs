@@ -116,7 +116,7 @@ export class MlsDevice {
         }
     }
     /**
-     * `ciphersuite` (optional): the suite's code point, default 0x004F.
+     * `ciphersuite` (optional): the suite's code point, default 0x0020.
      * @param {string} g
      * @param {string} metadata_json
      * @param {number | null} [ciphersuite]
@@ -151,7 +151,7 @@ export class MlsDevice {
         }
     }
     /**
-     * `ciphersuite` (optional): the suite's code point, default 0x004F.
+     * `ciphersuite` (optional): the suite's code point, default 0x0020.
      * @param {number} count
      * @param {boolean} last_resort
      * @param {number} lifetime_secs
