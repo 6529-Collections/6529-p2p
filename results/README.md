@@ -1,8 +1,8 @@
 # Test results
 
-[Reproducible engine builds and controls](engine/README.md)
+[Testing history](history.md) · [Reproducible engine builds and controls](engine/README.md)
 
-## Latest series · 28 December 2026, 10:35–11:46 UTC
+## Rebuilt engine · 28 December 2026, 10:35–11:46 UTC
 
 [Five more installed-client rounds](rebuilt/README.md) tested the rebuilt engine on separate Windows and Linux machines. Both modes passed outages up to 605 seconds. The original records below are unchanged.
 
