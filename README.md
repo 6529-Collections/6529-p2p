@@ -11,7 +11,7 @@ The implementation is experimental. Use disposable identities and synthetic mess
 ## Contents
 
 1. [Introduction](#introduction)
-2. [Architecture](#architecture)
+2. [Technical architecture](#technical-architecture)
 3. [Protocol](#protocol)
 4. [Security and privacy](#security-and-privacy)
 5. [Post-quantum cryptography](#post-quantum-cryptography)
@@ -41,38 +41,100 @@ Private communication depends on the freedom to choose who can read a message. E
 
 These properties are independent. An encrypted service can still refuse delivery. A direct connection can still expose the participants' network addresses. The design goal is for people to choose their software, establish their own membership rules and change who carries their messages without losing their identities, their relationships or their history.
 
-## Architecture
+<a name="architecture"></a>
 
-A **peer** is a device participating in a session. A **relay** forwards data on behalf of other devices. A relay that accepts temporary custody of a packet can bridge a period when the sender and recipient are never online at the same time.
+## Technical architecture
 
-| Protocol | Participants | State and ordering |
-| --- | --- | --- |
-| [Direct messaging](specs/transport.md#direct-messages) | Two devices | Each direction has its own sequence number and hash chain. Both participants can send concurrently. |
-| [Mailbox delivery](specs/mailbox.md) | Two paired devices and two selected mailbox nodes | The devices alternate turns and persist one pending item at a time. |
-| [Group repair](specs/transport.md#three-peers) | Three group members | The participants share a history. The protocol prescribes one author per turn. |
-| [Wave forwarding](specs/forwarding.md) | 300 participants, each with eight direct neighbors | Every author has an independent sequence. Direct and forwarded copies use the same message identity. |
+A Wave is a shared conversation. Each participating client is a **peer**. Two peers are **neighbors** when they share a direct connection. An **author** is the device that signed a message. When Alice sends a message to Bob through Carol, Bob receives bytes from Carol and verifies Alice's signature. This distinction lets participants change who carries their messages.
 
-The [full mesh experiment](specs/transport.md#concurrent-senders-in-a-full-mesh) uses a separate ordering rule. All participants can send concurrently within a batch. Each waits for every other active participant before advancing.
+**Implemented today.** In the [four-region experiment](results/sparse/README.md), 300 Chromium peers distributed public and private messages over paths of up to seven hops. Each peer maintained eight direct connections and recognized repeated copies. A separate two-device protocol demonstrates durable delivery through mailboxes.
 
-### One message, several routes
+**Planned for 6529.** The Desktop design uses one message format and one persistent history across direct connections, forwarding peers and optional mailboxes. Participants could select 6529 AI nodes to store and forward packets. The two experiments use different session identifiers and ordering rules today. A running Wave cannot yet switch between them.
 
-Suppose Alice sends a message directly to Bob. Bob receives it, but his acknowledgement is lost. A third peer forwards another copy. Bob's device should acknowledge it again and display Alice's message only once.
+### Network topology
 
-The [proposed design](docs/6529-integration.md) gives each message a stable identity within its Wave. The author signs it once and, in a private Wave, encrypts it for the group. Peers can forward the same bytes, and an optional mailbox on a 6529 AI node can hold them for later delivery. A change of route preserves the author's sequence number, the group's membership rules and the privacy of the Wave.
+In the [300-peer experiment](specs/forwarding.md#distribution), every peer has six neighbors in its own region and two in other regions. The diagram follows one message through three neighboring devices in the same region. Each arrow shows a transmission over a bidirectional link. The remaining links are omitted.
 
-The first three experiments each defined their own session and ordering rules. The forwarding experiment tests a common rule for direct and indirect delivery. The [Wave receiver](src/wave-batch.mjs) tracks a separate sequence for each author in memory. Two authors can send at the same time. Recipients check each author's sequence independently, so they can agree on the contents of the Wave even if they display concurrent messages in different orders. The next step for Desktop is to save the message and its receipt together so the same rule survives a restart and delayed delivery from a mailbox.
+```mermaid
+flowchart LR
+    A["Alice"] -->|"Original packet"| B["Bob"]
+    A -->|"Same packet"| C["Carol"]
+    C -->|"Forwarded copy"| B
+```
 
-### Establishing a connection
+The [forwarding schedule](lab/grid.mjs) places each peer on four rings of lengths 4, 3, 5 and 5. Each peer connects to the previous and next neighbor in each ring. The four-member rings span regions. The three-member rings produce the duplicate paths shown above.
 
-On first contact, the participants exchange an invitation and an answer through a trusted channel. Each includes a WebRTC session description and a commitment to the sender's identity card. The participants compare a code derived from both commitments and both DTLS fingerprints.
+This topology needs 1,200 direct connections. Connecting every pair of 300 devices would require 44,850. The saving comes at a cost. Each device forwards traffic for others, and the experiment waits for every exchange to finish. A stalled link can stop a burst. The schedule assumes a fixed membership and working links throughout the run.
 
-The direct implementation requires an ordered, reliable WebRTC data channel over UDP. It checks the candidate pair the browser actually selected. Local mode accepts host candidates. Across networks, participants can opt into STUN to discover their public addresses. The direct channel rejects TURN relay candidates. The mailbox and group protocols relay data at the application layer.
+### Protocol stack
 
-Previously paired devices can [rediscover one another](specs/mailbox.md#reconnection) through their selected mailbox nodes. Each device authenticates a fresh exchange of connection details against the saved conversation history. This requires prior knowledge of the peer and a reachable mailbox.
+The diagram follows an outgoing batch in the [Wave implementation](lab/sparse.mjs). Both modes use the same forwarding schedule. They differ in what another device must possess to read the packet.
 
-### Delivering a message while a peer is offline
+```mermaid
+flowchart TB
+    App["Author device · 1 to 8 queued messages"]
+    History["Wave, mode, author, first sequence, previous digest"]
+    Public["Public · ECDSA P-256"]
+    Private["Private · ML-DSA-65 + MLS"]
+    Distribution["Forward the original packet between neighbors"]
+    Link["Ordered, reliable WebRTC data channel"]
+    Network["SCTP over DTLS over UDP"]
+    App --> History
+    History --> Public
+    History --> Private
+    Public --> Distribution
+    Private --> Distribution
+    Distribution --> Link --> Network
+```
 
-In the [Rust mailbox implementation](ai/wave_mail.rs), each client reads from its local mailbox node. Only deposits travel between the nodes. A receipt travels in the opposite direction from the message it covers.
+The [batch encoder](src/wave-batch.mjs) assigns consecutive positions to messages from one device. The [public implementation](src/direct.mjs) signs the batch. Anyone who obtains the public packet can read it. The [private client](src/client.mjs) binds the signature to the device and membership epoch, then passes the signed content to the [Rust MLS engine](native/mls-wasm/src/device.rs) compiled to WebAssembly. A membership epoch identifies a particular state of the group and its keys. Public and private sessions use separate keys and identifiers. If private verification fails, the client stops processing the message.
+
+A WebRTC connection protects one hop. Each forwarding peer receives the packet on one connection and sends it over another. The author's signature survives every hop. In a private Wave, Messaging Layer Security (MLS) protects the content across the entire route. A group member such as Carol can read it because she holds the group keys. A mailbox outside the group can carry the ciphertext without those keys.
+
+### Identity, discovery and connectivity
+
+**First contact.** In the [two-device client](specs/transport.md#pairing), participants exchange an invitation and an answer through a channel they trust. Each contains a WebRTC session description and a hash of the sender's identity card. The participants compare a code derived from both card hashes and both DTLS fingerprints. The code binds the connection to the two identity cards. The application must still establish whose keys they are and whether those devices may participate.
+
+**Group setup.** In the 300-peer experiment, a trusted controller distributes the ordered list of identity commitments and exchanges connection descriptions. The peers transfer identity cards over their own connections and check them against that list. In private mode each peer verifies the other devices' grants. The group creator verifies their MLS key packages. Joining members check the signed MLS Welcome against the expected roster and epoch. The controller coordinates the experiment. Message traffic travels between peers.
+
+**Reachability.** The [direct client](src/direct.mjs) checks the UDP route that WebRTC selected. Local connections use host addresses. Across networks, peers can use STUN to learn the public address and port assigned by a network address translator (NAT). The client rejects TURN relay candidates. If neither endpoint can reach the other, this direct connection fails. Forwarding over an existing connection to a third participant is a separate application protocol.
+
+**Reconnection.** Two previously paired devices can [rediscover each other](specs/mailbox.md#reconnection) through their chosen mailboxes. They authenticate fresh connection descriptions against their saved history. This requires reachable mailboxes and a shared history. Finding a new participant still requires an introduction.
+
+### Message lifecycle and ordering
+
+In the forwarding experiment a message has four identifying fields.
+
+```text
+(Wave ID, public or private mode, author device, sequence number)
+```
+
+Alice and Bob can both send message 42. Each has a separate sequence and a digest of the preceding history. Recipients can agree on both histories while displaying simultaneous messages in different orders. Applications that need a single order across authors must supply an additional rule.
+
+The diagram shows two calls to Bob's [receiver](src/wave-batch.mjs) for Alice's message 42. Bob has already accepted her messages through 41. The experiment collects both copies during forwarding, then presents the duplicate to the receiver to check its behavior.
+
+```mermaid
+sequenceDiagram
+    participant F as Bob's forwarding code
+    participant R as Bob's receiver
+    participant S as Local history for Alice
+    F->>R: First copy of Alice's packet
+    R->>R: Check eligibility and look up packet digest
+    R->>R: Authenticate packet and recheck eligibility
+    R->>S: Check sequence 42 and digest through 41
+    S->>S: Set next to 43 and save receipt in RAM
+    S-->>R: Updated position
+    R-->>F: One message accepted
+    F->>R: Same packet via Carol
+    R->>R: Check eligibility and look up packet digest
+    R-->>F: Cached receipt, no new messages
+```
+
+The receiver keeps the last 64 packet receipts per author in memory. It checks for an exact repeat before attempting MLS decryption because the first copy may already have consumed the corresponding message key. A new packet with a gap or a conflicting predecessor fails the history check. The receiver cannot yet fill a gap, reconcile conflicting histories or recover a receipt after a restart. A local receipt describes what Bob accepted. Alice still needs a reply to learn that Bob received the message.
+
+### Offline delivery and recovery
+
+The [mailbox experiment](specs/mailbox.md) uses two paired devices that take turns sending one outstanding item at a time. Each reads from its local [Rust mailbox node](ai/wave_mail.rs). Only deposits cross the link between nodes. The devices can communicate even if they are never online at the same time, provided a copy survives until retrieval.
 
 ```mermaid
 sequenceDiagram
@@ -92,13 +154,37 @@ sequenceDiagram
     MA-->>A: Return receipt
 ```
 
-The mailbox nodes can perform every step in this exchange without joining the private group or obtaining its decryption keys.
+The [recovery client](src/recover.mjs) saves the pending packet in IndexedDB before sending. On receipt, it commits the updated history, packet digest, signed receipt and cleanup work together. After a restart, the sender can retry the original packet and the recipient can return the saved receipt. Restoring the entire browser profile to an earlier version can also restore old keys and counters.
 
-### Repairing a group connection
+### What each experiment establishes
 
-If A and C lose their direct link but both can reach B, B can forward a message and relay signed connection descriptions. A and C bind the replacement link to the group and its current history, then verify that they can continue after B disconnects. B remains a group member. Disconnecting a device does not revoke its keys.
+| Implementation | What works today | Boundary of the result |
+| --- | --- | --- |
+| [Direct messaging](src/direct.mjs) | Two devices send concurrently with a hash chain in each direction. | The demo keeps the session in memory. |
+| [Group repair](src/mesh.mjs) | A third member forwards a message and signed connection descriptions. The other two resume direct delivery after it disconnects. | One member writes per turn. Disconnection leaves membership intact. |
+| [Full mesh](lab/regional.mjs) | Every participant sends directly to every other participant. | All active participants must finish a batch before the next one begins. |
+| [Wave forwarding](lab/sparse.mjs) | Each author advances independently over multiple routes. | The roster stays fixed and receipt state lives in memory. |
+| [Mailbox delivery](src/recover.mjs) | Paired clients recover pending work and signed receipts after a restart. | The mailbox uses its own transcript and alternating turns. |
 
-The [architecture guide](docs/architecture.md) traces the messages and local state transitions for each failure case.
+### Planned Desktop and AI integration
+
+The [integration plan](docs/6529-integration.md) puts membership, message history and group keys on participants' devices. Each participant chooses which peers to connect to and which operators, if any, may hold packets for later delivery.
+
+```mermaid
+flowchart LR
+    A["Alice's Desktop"] <-->|"Direct"| B["Bob's Desktop"]
+    A <-->|"Local"| M["AI node A"]
+    B <-->|"Local"| N["AI node B"]
+    M <-->|"Packets and receipts"| N
+```
+
+Three changes would let Alice retry a direct message through a mailbox after Bob goes offline.
+
+1. **Keep the Wave identity stable.** The experiment derives the Wave ID from a fixed roster. Desktop needs to verify membership changes under a stable Wave ID, including which devices may sign and which epoch applies to a delayed packet.
+2. **Save the decision with the message.** Alice's device must save the signed packet before transmission. Bob's device must commit the message, author history, updated MLS state and receipt together. If Alice retries after a lost reply, Bob must be able to return the same receipt after restarting.
+3. **Let participants replace the relay.** An operator may accept, delay or refuse a deposit. Desktop must be able to retry the same authenticated bytes through another authorized route. Each AI node needs rules for admission, capacity and retention. Its forwarding role requires no model inference.
+
+An established direct connection can carry messages while the introduction service is unavailable. New devices still need a trusted introduction. A disconnected device cannot learn of a removal until an authenticated update reaches it. The [architecture guide](docs/architecture.md) traces which state survives each failure.
 
 ## Protocol
 
@@ -198,7 +284,7 @@ The [runnable example](docs/application-guide.md#run-a-one-cell-replication-test
 
 ## Integration into 6529
 
-A Wave is a shared conversation on the 6529 Network. The goal is for its participants to operate the Wave themselves. Under the [integration plan](docs/6529-integration.md), each participant's device verifies authorship and membership and maintains its own history. Participants can run their own relays or select relays operated by others.
+The goal for the 6529 Network is for participants to operate their own Waves. Under the [integration plan](docs/6529-integration.md), each participant's device verifies authorship and membership and maintains its own history. Participants can run their own relays or select relays operated by others.
 
 | Component | Intended role | Work remaining |
 | --- | --- | --- |
