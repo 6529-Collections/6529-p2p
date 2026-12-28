@@ -1,81 +1,252 @@
 # 6529 P2P
 
-**A general-purpose module for testing peer-to-peer communication and relays.** Any application can use the test structure. Replace the sample message with an operation your application cares about, interrupt delivery, then inspect what each participant actually knows.
+6529 P2P implements three protocols for applications that exchange messages between devices. Two peers can communicate directly over WebRTC. A pair of mailbox nodes can store messages while a recipient is offline. In a group, a third member can help two peers restore a broken connection.
 
-For 6529, the goal is to integrate P2P and relays into **6529 Desktop** and **6529 AI**. The motivating question is whether people can keep a Wave, a shared conversation, going when the website and hosted messaging services are unavailable. The same question applies to a shared spreadsheet, a game or a document editor.
+At 6529, our goal is to keep Waves available when 6529.io goes offline. We plan to integrate direct messaging into **6529 Desktop** and let operators of **6529 AI** nodes offer relay and mailbox services. Other applications can use the same networking code. The [application guide](docs/application-guide.md) shows how to replicate a spreadsheet edit between two browsers.
 
-**Private research repository.** The examples run from source with disposable identities. There is no published SDK, automatic release or repository-wide license. Publication requires owner approval and [distribution review](THIRD_PARTY.md). Use synthetic data only.
+The three protocols currently run independently. They use different session identifiers, message formats and ordering rules. Switching a live conversation from one protocol to another without duplicating or losing an update remains an open integration problem. Use disposable identities and synthetic data while the software is under development.
 
-[Try the demo](#try-it) · [Test your application](docs/application-guide.md) · [Understand the protocol](docs/architecture.md) · [Review the evidence](results/README.md) · [6529 integration plan](docs/6529-integration.md)
+## Contents
 
-## What happens when a peer disappears?
+1. [Introduction](#introduction)
+2. [Architecture](#architecture)
+3. [Protocol](#protocol)
+4. [Security and privacy](#security-and-privacy)
+5. [Application integration](#application-integration)
+6. [Integration into 6529](#integration-into-6529)
+7. [Getting started](#getting-started)
+8. [Testing and performance](#testing-and-performance)
+9. [Known limitations and open problems](#known-limitations-and-open-problems)
+10. [Roadmap](#roadmap)
+11. [Repository structure](#repository-structure)
+12. [Contributing](#contributing)
+13. [License](#license)
 
-Suppose A sends a message and disappears before a reply arrives. B might already have the message. A relay might hold the only reachable copy. Or the message might still be on A's disk. A single “sent” indicator hides all three possibilities.
+## Introduction
 
-This repository separates the question into three experiments.
+Once two devices have paired, they should be able to resume a conversation without contacting the service that introduced them. To do so, they need to authenticate each other, find a working route and agree on which messages each has already processed.
 
-| Question | Experiment | Evidence to look for |
+Consider a device that sends an update and loses its connection before the reply arrives. The recipient may have committed the update, or the connection may have failed before the update arrived. Both outcomes look identical to the sender. To retry safely, the sender must retain the original update and the recipient must recognize a duplicate even after a restart.
+
+## Architecture
+
+A **peer** is a device participating in a session. A **relay** forwards data on behalf of other devices. A relay that accepts temporary custody of a packet can bridge a period when the sender and recipient are never online at the same time.
+
+| Protocol | Participants | State and ordering |
 | --- | --- | --- |
-| Can A and B talk directly? | Two browsers exchange signed public messages or MLS-encrypted private messages over WebRTC. | A qualifying UDP route and a matching application receipt in each direction. |
-| Can they resume after an outage? | Two paired clients use optional stores, retry a packet after a lost reply and rediscover each other. | One advance of the receiver's saved history, a verified receipt and a fresh direct exchange. |
-| Can they repair a broken link? | A third member forwards a message and helps replace the link, then disconnects. | Both remaining peers observe the disconnection, exchange 30 more messages and agree on the final digest. |
+| [Direct messaging](specs/transport.md#direct-messages) | Two devices | Each direction has its own sequence number and hash chain. Both participants can send concurrently. |
+| [Mailbox delivery](specs/mailbox.md) | Two paired devices and two selected mailbox nodes | The devices alternate turns and persist one pending item at a time. |
+| [Group repair](specs/transport.md#three-peers) | Three group members | The participants share a history. The protocol prescribes one author per turn. |
 
-Each experiment has its own session format. The demo runs the first. The others are scripted tests. A store can hold a private packet without joining the conversation. A group member who helps repair the link already has membership. [Why that distinction matters](docs/architecture.md).
+### Establishing a connection
 
-## Try it
+On first contact, the participants exchange an invitation and an answer through a trusted channel. Each includes a WebRTC session description and a commitment to the sender's identity card. The participants compare a code derived from both commitments and both DTLS fingerprints.
 
-From the repository root, use Node.js 24.16 or newer and npm.
+The direct implementation requires an ordered, reliable WebRTC data channel over UDP. It checks the candidate pair the browser actually selected. Local mode accepts host candidates. Across networks, participants can opt into STUN to discover their public addresses. The direct channel rejects TURN relay candidates. The mailbox and group protocols relay data at the application layer.
+
+Previously paired devices can [rediscover one another](specs/mailbox.md#reconnection) through their selected mailbox nodes. Each device authenticates a fresh exchange of connection details against the saved conversation history. This requires prior knowledge of the peer and a reachable mailbox.
+
+### Delivering a message while a peer is offline
+
+In the [Rust mailbox implementation](ai/wave_mail.rs), each client reads from its local mailbox node. Only deposits travel between the nodes. A receipt travels in the opposite direction from the message it covers.
+
+```mermaid
+sequenceDiagram
+    participant A as Sender
+    participant MA as Mailbox A
+    participant MB as Mailbox B
+    participant B as Recipient
+    A->>MA: Deposit message
+    MA->>MB: Store message
+    Note over B: Recipient comes online
+    B->>MB: Retrieve message
+    MB-->>B: Return packet
+    Note over B: Verify and commit
+    B->>MB: Deposit signed receipt
+    MB->>MA: Store receipt
+    A->>MA: Retrieve receipt
+    MA-->>A: Return receipt
+```
+
+The mailbox nodes can perform every step in this exchange without joining the private group or obtaining its decryption keys.
+
+### Repairing a group connection
+
+If A and C lose their direct link but both can reach B, B can forward a message and relay signed connection descriptions. A and C bind the replacement link to the group and its current history, then verify that they can continue after B disconnects. B remains a group member. Disconnecting a device does not revoke its keys.
+
+The [architecture guide](docs/architecture.md) traces the messages and local state transitions for each failure case.
+
+## Protocol
+
+### Direct messages
+
+A direct session derives its group identifier from the channel label and the ordered identity commitments of the two peers. The sender constructs the following event before signing it in public mode or signing and encrypting it in private mode.
+
+```text
+[[channelLabel, groupId, senderPin, sequence, previousDigest], text]
+```
+
+Each direction starts at sequence zero with the group identifier as its initial digest. The receiver authenticates the event and checks every field in the header against its expected state. It records the SHA-256 digest of the complete event, advances its sequence number and passes the text to the application. The [wire specification](specs/transport.md) defines the encodings and the public and private packet formats.
+
+### Delivery and retries
+
+The meaning of a successful operation depends on which participant acknowledged it.
+
+| Observation | What the sender can conclude |
+| --- | --- |
+| `link.post(text)` resolves | The local endpoint submitted the event to its channel. Delivery is still unconfirmed. |
+| The direct demo receives an authenticated `ack` for a pending ID | The remote demo handled the message in memory. It may lose that state on restart. |
+| A mailbox returns `stored` or `duplicate` | The mailbox reports that it holds the packet. The recipient may still be offline. |
+| The sender verifies a signed `delivered` receipt | The receiving device attests to the specific group, recipient, sequence and item digest. The reference receiver saves its state before publishing the receipt. |
+
+The mailbox protocol handles a lost reply with the following sequence.
+
+1. The sender persists the packet before attempting delivery. Until it verifies a receipt, it retains the same packet for retries.
+2. The receiver verifies the packet and saves its updated history, the packet digest, a signed receipt and the pending cleanup work in one transaction.
+3. If the packet arrives again, the receiver checks its digest and reuses the saved receipt. A different packet at the same position fails verification.
+4. The sender clears its pending item only after verifying the receipt. Both devices can resume interrupted cleanup from saved state.
+
+This prevents a retry from advancing the recipient's saved history twice while that state survives. An application that writes to another database must also make its own updates safe to retry. No receipt establishes that a person read the message.
+
+## Security and privacy
+
+The protocols assume that participants authenticate the initial exchange and retain control of their devices. A network intermediary or mailbox operator may delay, discard, replay or substitute packets. The endpoints check authorship and message history. They cannot force a relay to retain data or deliver it on time.
+
+| Property | Public sessions | Private sessions |
+| --- | --- | --- |
+| Authorship | The receiver verifies an ECDSA P-256 signature over the event. | The receiver verifies the MLS sender and a separate application signature bound to the device and group epoch. |
+| Confidentiality | WebRTC protects the live connection. Anyone with the public application packet can read the content. | Messaging Layer Security (MLS) encrypts the application content for group members. A mailbox can store ciphertext without receiving a group key. |
+| Metadata | Forwarders can observe the message, its size and timing. | Packet sizes, timing and mailbox receipt metadata remain observable. |
+
+The [experimental private profile](specs/private.md) combines ML-KEM-768 and X25519 for key establishment and uses ML-DSA-44 for MLS authentication. Device grants bind an ML-DSA-65 application key. The direct demo uses separate SLH-DSA authorities for device approval and recovery. Private verification failures stop processing. There is no plaintext fallback.
+
+The implementation uses a [locally adapted OpenMLS cipher suite](specs/reproduction.md#check-the-webassembly-engine). Compatibility with independent implementations and post-quantum protection across the full network stack remain unverified. The pairing code binds keys to a session. A deployment must separately authenticate accounts, authorize devices and distribute revocations.
+
+## Application integration
+
+The [direct module](src/direct.mjs) exposes a browser endpoint. The host application chooses the participants, authenticates the invitation exchange, defines the message format and decides when to acknowledge an update.
+
+| Step | Interface |
+| --- | --- |
+| Create an endpoint | Call `endpoint(mode, leader, raw, across)` with one leader. Private mode requires the pinned MLS engine. |
+| Pair the devices | Exchange the results of `offer()` and `answer(offer)`, then call `confirm(answer)` on the leader. Compare `code()` on both devices. |
+| Open the session | Await `ready()` on each side and call `chat(onMessage, onLoss)` concurrently. |
+| Exchange messages | Serialize calls to `link.post(text)` on each endpoint. The limit is 2,048 UTF-8 bytes after JSON encoding the string. |
+| Close the session | Call `peer.close()`. A new direct session requires a new pairing. |
+
+The receiver calls `onMessage` synchronously. If processing requires an asynchronous database write, the application must queue the work and wait for the transaction to commit before sending a persistence receipt.
+
+The [runnable example](docs/application-guide.md#run-a-one-cell-replication-test) sends a cell edit from one browser to another. The second browser sets B7 to 42 in memory. The test inspects the cell and application count before allowing the receiver to reply. An implementation that simply echoes the edit would fail this check.
+
+## Integration into 6529
+
+A Wave is a shared conversation on 6529. Under the [integration plan](docs/6529-integration.md), each user's device verifies authorship and membership and maintains its own history. A relay operator decides which packets to store, for whom and for how long.
+
+| Component | Intended role | Work remaining |
+| --- | --- | --- |
+| 6529 Desktop | Maintain peer connections, store conversation history and retry pending sends across restarts. | Bind device keys to authorized accounts and protect persistent state against loss and rollback. |
+| 6529 AI | Let operators opt into forwarding packets and storing them temporarily for offline recipients. | Define admission, quotas, retention and operator recovery. The [Rust mailbox example](ai/wave_mail.rs) uses the networking library without running an AI model. |
+| 6529.io | Let browser users participate directly while the page can run. | Integrate the browser endpoint with Wave membership, local storage and the application's connection lifecycle. |
+| 6529 Mobile | Resume from saved state when the operating system permits network access. | Test suspension, wakeup, battery cost and transitions between cellular and Wi-Fi networks. |
+
+The installed-client runs used an external harness for initial pairing and public STUN for address discovery. The clients exchanged traffic directly after rediscovery with both mailbox processes stopped. Initial enrollment, membership updates and recovery from lost credentials while all 6529 services are offline remain open problems.
+
+## Getting started
+
+Use Node.js 24.16 or later with npm. From the repository root, install the locked dependencies and build the standalone browser demo.
 
 ```sh
 npm ci --ignore-scripts
 npm run build
 ```
 
-1. Open `dist/Direct-Lab.html` in two Chromium profiles or on two devices. No web server is required. Choose **Public • signed** and **Local only** on both sides for the first run.
-2. On A, select **Create invitation**. On B, select **Answer invitation**. Pass A's invitation to B and B's answer back to A over a trusted private channel. Keep these values out of issues, logs and screenshots.
-3. Compare all six blocks of the safety code by voice or in person. Reset both sides if any block differs. If they match, both people select **The codes match** within 30 seconds of each other.
-4. Wait for **Direct UDP**. Select **Send a test message** once on each side. Each side should report one sent, one verified receipt and one received.
-5. Select **Leave**. Check that the visible conversations clear. Reset both sides and repeat with **Private • MLS** (Messaging Layer Security).
+### Try it
 
-The safety code binds this pairing to the exchanged keys. It says nothing about a 6529 account. The page has no sign-in, durable history, automatic reconnection or hosted delivery fallback.
+1. Open `dist/Direct-Lab.html` in two separate Chromium profiles on the same computer. The file includes the WebAssembly engine and requires no web server. Select **Public • signed** and **Local only** in both profiles.
+2. In A, select **Create invitation**. In B, select **Answer invitation**. Transfer A's invitation to B and B's answer to A through a trusted private channel. Keep both values out of logs, issues and screenshots.
+3. Compare all six blocks of the safety code. If any block differs, reset both sides. If they agree, select **The codes match** on both sides within 30 seconds of each other.
+4. Wait for **Direct UDP** on both sides. Select **Send a test message** once in each profile. Each profile should show one sent message, one received message and one verified receipt.
+5. Select **Leave** and verify that the conversation clears. Reset both sides and repeat with **Private • MLS**.
 
-**Different networks** opts into Cloudflare STUN for address discovery. A direct link can reveal addresses to the other participant, and STUN also exposes an address to its operator. Some networks prevent direct UDP. If the route fails, retain the failure as an observation. Changing the network changes the experiment.
+To try two devices on separate networks, select **Different networks** on both. This contacts Cloudflare's STUN service and may expose your IP address to the service and the remote peer. Some networks block direct UDP. The demo stops if it cannot establish a qualifying route.
 
-## Run the checks
+### Run the checks
 
-After installing the locked dependencies above, install the matching browser and run the suite. Browser tests need working local UDP. The signature tests need Node's OpenSSL support for ML-DSA and SLH-DSA.
+The local suite requires Chromium and working local UDP. It uses synthetic identities and a temporary mailbox. You can run it without cloud credentials or a 6529 account.
 
 ```sh
 npx playwright install chromium
 npm run check
 ```
 
-| Command | What it checks |
+| Command | Coverage |
 | --- | --- |
-| `npm test` | Application signatures, device grant replacement, membership framing, discovery encoding and startup handshake |
-| `npm run test:example` | The [spreadsheet example](docs/application-guide.md) across two browsers |
-| `npm run test:driver` | Worker exits before and after a write, with no implicit command replay |
-| `npm run test:evidence` | Pinned engine and [both installed-client series](results/README.md) |
-| `npm run test:browser` | The standalone demo, receipts, reloads, mailbox retries and rediscovery |
-| `npm run test:mesh` | Three local browsers, a broken edge, repair and traffic after the helper disconnects |
+| `npm test` | Signatures, device grants, membership updates, discovery and startup |
+| `npm run test:example` | The application guide's two-browser spreadsheet example |
+| `npm run test:driver` | Worker exits before and after a write |
+| `npm run test:browser` | Direct delivery, page reloads, mailbox retries and rediscovery |
+| `npm run test:mesh` | Three-member forwarding, link repair and traffic after the helper leaves the network |
+| `npm run test:evidence` | Engine and record digests, round totals and latency percentiles |
 
-The optional `npm run test:engine` command runs two independent Rust builds and requires both to match the committed WebAssembly bytes. Install the [engine toolchain](specs/reproduction.md#check-the-webassembly-engine) first.
+The optional `npm run test:engine` command builds the MLS engine twice from source and compares the binaries and normalized bindings with the committed versions. See the [toolchain and reproduction instructions](specs/reproduction.md) for that check, the Rust mailbox and the installed-client setup.
 
-These checks require no cloud credentials or live 6529 account. The [reproduction guide](specs/reproduction.md) covers the optional Rust AI peer pair, Desktop patch, WebAssembly rebuild, cross-build checks and installed topology. The AI example uses networking and storage. No model processes messages.
+## Testing and performance
 
-## What the evidence supports
+The [latest five rounds](results/rebuilt/README.md) ran on 28 December 2026 with an installed Linux Chromium PWA and a Windows Tauri development build using WebView2. The machines were on separate cloud networks in one region. Each round began with fresh profiles and reused those profiles across restarts. All five full rounds passed on the first attempt.
 
-The [five new rounds](results/rebuilt/README.md) used the [reproducible engine](results/engine/README.md) in a Linux Chromium PWA and a Windows WebView2 development host on separate cloud machines in one region. All five passed on the first full attempt. They recorded 20 offline deliveries with a surviving copy, 20 rediscoveries and 150 messages after the third peer disconnected. The longest outage in each mode exceeded ten minutes. Initial pairing and test control came from the harness. The [first five rounds](results/README.md) remain separate evidence for the earlier engine.
+Each round queued one message in each direction in both modes. The tests interrupted receipt storage and cleanup 60 times across the series. The receiving applications applied all 20 queued messages once each. The longest interruption was 605.337 seconds in each mode. A stored copy survived every interruption.
 
-The [auditor](scripts/audit.mjs) recomputes the reported totals and percentiles. It cannot independently establish the network topology or authenticate omitted raw logs. Local browser checks exercise the mechanisms on one machine. The historical 8,000-device relay experiment has a separate topology and gives no estimate of direct-mesh capacity.
+The clients completed 20 rediscoveries. The tests stopped both Rust mailbox processes before measuring direct traffic. During the measurements both application windows were hidden and unfocused. Round-trip times include route checks, verification and local state persistence.
 
-Open questions include residential and cellular reachability, suspension, storage loss, concurrent edits during partitions, device revocation and production key custody. The [integration plan](docs/6529-integration.md) turns these into concrete tests for Desktop and AI.
+| Mode | Samples | Median | p95 | p99 | Maximum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Signed public | 736 | 6 ms | 9 ms | 10 ms | 23 ms |
+| Encrypted private | 736 | 27 ms | 35 ms | 38 ms | 47 ms |
 
-## Source map
+The hidden clients exchanged roughly one probe per second. These measurements describe latency at that rate. They do not establish maximum throughput. The [earlier series](results/README.md) recorded a private maximum of 1,016 ms. The cause of that delay remains unknown.
 
-| Area | Implementation | Contract |
-| --- | --- | --- |
-| Live transport and repair | [Direct](src/direct.mjs), [mesh](src/mesh.mjs), [demo UI](demo/ui.mjs) | [Wire format](specs/transport.md) |
-| Recovery and custody | [Browser state](src/recover.mjs), [Rust peer](ai/wave_mail.rs), [pair adapter](ai/pair.cjs) | [Mailbox](specs/mailbox.md) |
-| Private sessions | [Device authorization](src/pq.mjs), [MLS source](native/mls-wasm/), [application binding](src/client.mjs), [framing](src/membership.mjs) | [Experimental profile](specs/private.md) |
-| Host lifecycle | [Desktop port selection](desktop/desktop-port.patch), [driver supervision](lab/supervisor.cjs) | [Reproduction notes](specs/reproduction.md) |
+In the group repair test, a third browser forwarded one event and helped the other two members replace their broken link. After the helper disconnected, the remaining members exchanged 30 further messages per round and agreed on the final history digest.
+
+The [auditor](scripts/audit.mjs) recomputes the reported counts and percentiles from the [redacted round records](results/rebuilt/). Verifying those records does not rerun the network experiment. The repository excludes the original machine images, controllers and private logs.
+
+In a separate [reproducibility check](results/engine/README.md), five clean builds on the reference Windows toolchain produced byte-identical WebAssembly binaries. The rebuilt and committed engines exchanged authenticated private messages in both directions.
+
+## Known limitations and open problems
+
+- **Reachability.** Two devices behind restrictive NATs may have no usable direct route. The installed runs did not cover residential broadband, cellular networks or mobile suspension.
+- **Delivery.** If a mailbox discards the last copy before the recipient retrieves it, the message is lost. The Rust example limits each store to 32 files and checks for files at least 20 minutes old when handling requests.
+- **Concurrent updates.** The mailbox and group protocols prescribe the next author. They cannot merge two histories that advanced independently during a partition.
+- **Revocation and recovery.** An isolated device cannot learn about a removal until it receives an authenticated update. Restoring an old browser profile can also restore old keys and counters. A deployment needs an independent way to detect rollback.
+- **Scale and operator cost.** The largest direct group documented here has three members. The earlier 8,000-device workload used a different relay topology. We still need measurements of per-peer bandwidth, storage and connection counts as groups grow.
+
+## Roadmap
+
+The first priority is to preserve one logical conversation across routes. The following milestones describe what a successful implementation must demonstrate.
+
+1. **Retry across routes.** Deliver an update directly, lose the receipt, restart the sender and retry through a mailbox. The receiver must return the original result without applying the update again. Reusing the same operation ID with different content must fail.
+2. **Operate through a service outage.** Start with authorized devices, disconnect all hosted 6529 services and restart both clients. Verify rediscovery and bidirectional delivery. Record every remaining external dependency and what happens when authorization expires.
+3. **Test independent networks.** Repeat the public and private exchanges across home broadband, cellular and restrictive NATs. Include failed attempts in connection rates and measure delivery after device sleep and network changes.
+4. **Recover group state.** Remove a device during a partition, rotate the group keys and restore an older profile. Verify that stale state cannot authorize new messages or decrypt subsequent group traffic.
+5. **Measure the cost of participation.** Increase group size and churn while recording time to receipt, per-device traffic, relay storage and recovery time after losing a peer.
+
+## Repository structure
+
+| Path | Responsibility |
+| --- | --- |
+| [`src/direct.mjs`](src/direct.mjs), [`src/mesh.mjs`](src/mesh.mjs), [`src/recover.mjs`](src/recover.mjs) | Direct sessions, group repair and mailbox recovery |
+| [`src/client.mjs`](src/client.mjs), [`src/pq.mjs`](src/pq.mjs), [`src/membership.mjs`](src/membership.mjs) | Private sessions, device authorization and membership update framing |
+| [`native/mls-wasm/`](native/mls-wasm/) | Rust MLS implementation and locked dependencies |
+| [`ai/`](ai/), [`desktop/`](desktop/) | Rust mailbox example, process adapter and Desktop origin patch |
+| [`demo/`](demo/), [`lab/`](lab/), [`tests/`](tests/) | Browser interface, process supervision and executable tests |
+| [`docs/`](docs/), [`specs/`](specs/) | Architecture, application integration, wire formats and reproduction procedures |
+| [`scripts/`](scripts/), [`results/`](results/) | Build tools, evidence checks and recorded observations |
+
+## Contributing
+
+For a protocol change, describe the state transition you are changing and how a peer running the previous version will behave. Update the relevant specification and include a test that exercises the failure case. For a performance claim, include the source revision, topology, workload, failures and measurements needed to reproduce it.
+
+Run `npm run check` before opening a pull request. Use synthetic identities and redact addresses, pairing data, keys and message contents from shared records. Keep changes to public and private behavior independently testable.
+
+## License
+
+The project has no repository-wide license. Individual components retain their upstream terms. The [distribution review](THIRD_PARTY.md) lists the source provenance, third-party notices and checks required before publication. The repository remains private pending owner approval.
