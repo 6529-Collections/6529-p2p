@@ -1,0 +1,8 @@
+6529 P2P
+Copyright 2026 The 6529 P2P Authors
+
+The project includes the 6529 MLS device under the MIT license and
+components from OpenMLS, RustCrypto, libcrux and other projects.
+The experimental build modifies the OpenMLS traits suite identifier
+and the generated wasm-bindgen loader. See THIRD_PARTY.md for sources,
+modifications, licenses and notices.

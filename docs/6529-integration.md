@@ -55,7 +55,7 @@ Begin with all hosted services available. Trace which systems introduce peers, a
 
 Next, have one relay selectively refuse a sender's packets while continuing to serve everyone else. Have the participants replace it with a node they operate. Retry the packets from the sender's saved outbox. Verify that recipients can authenticate the same sender and recover the missing messages without the old relay's cooperation. Repeat with private messages and check that the new relay receives no group keys.
 
-Finally, repeat the exchange with all hosted 6529 services disconnected. Record separately what existing members can do, whether a new member can join and whether a removed member can regain access. Continuing an established session answers only the first question.
+Finally, repeat the exchange with all hosted 6529 services disconnected. Record separately what existing members can do, whether a new member can join and whether a removed member can regain access. An established session can survive an outage even when new members cannot join.
 
 ## Next experiment for Desktop and AI
 

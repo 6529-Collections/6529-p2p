@@ -1,14 +1,23 @@
-# Source provenance and distribution review
+# Licenses and source provenance
 
-This private review snapshot contains experimental source and a pinned test engine. No repository-wide license has been selected. Keep upstream notices intact. Check redistribution rights, attribution and the compiled dependency inventory before any public release.
+The [Apache License, Version 2.0](LICENSE) applies to the project's original work except where a component carries its own terms. The [NOTICE](NOTICE) file identifies the main components. Preserve the applicable licenses and notices when redistributing this work.
 
-| Component | Source and review boundary |
-| --- | --- |
-| MLS device | Adapted from the 6529 frontend native MLS work at `7f02e48d07efff90d30982bbfd704ef2374e121f` with the experimental device profile. The crate retains its [MIT declaration](native/mls-wasm/Cargo.toml). |
-| WebAssembly | [Locked Rust dependencies](native/mls-wasm/Cargo.lock), OpenMLS 0.9.1, a temporary traits patch and wasm-bindgen 0.2.129. The [rebuild check](specs/reproduction.md#check-the-webassembly-engine) checks byte equality on the reference toolchain. |
-| JS dependencies | [npm lockfile](package-lock.json). See the upstream notices for [post-quantum](notices/post-quantum.txt), [hashes](notices/hashes.txt) and [curves](notices/curves.txt). esbuild, Playwright and Prettier are development dependencies. |
-| AI mailbox | Local test example for the separate 6529 AI transport. The AI project, binaries and operational configuration are excluded. |
-| Desktop | A standalone source patch for the public Desktop host. No release assets, signing material or test visibility controls are included. |
-| Experiments | Adapted from the internal Wave lab. The installed run records are projections of retained private observations. The lab history, cloud scripts, real user data and machine images are excluded. |
+## MLS device and WebAssembly
 
-Before distributing the WebAssembly or a bundled demo, verify the exact object provenance, satisfy the notice requirements of all linked components and review the experimental cryptographic profile. The project is configured to prevent accidental npm publication.
+The [MLS device](native/mls-wasm/) derives from the [6529 frontend device](https://github.com/6529-Collections/6529seize-frontend/tree/7f02e48d07efff90d30982bbfd704ef2374e121f/native/mls-wasm) and retains its [MIT license](native/mls-wasm/LICENSE). This version supports the experimental group profile described in [Private messages](specs/private.md).
+
+The [build procedure](scripts/check-engine.py) verifies the OpenMLS traits archive, assigns the draft suite identifier before the MLS transcript binds it, compiles the locked device and generates the browser bindings. The loader requires callers to supply verified bytes. The [reproduction guide](specs/reproduction.md) describes the toolchain and the digest check for [the engine](src/engine.wasm).
+
+The [Rust package inventory](notices/rust-packages.json) identifies each third-party package that produced a Cargo artifact during the reference build. Cargo produced WebAssembly target artifacts for 127 dependencies. Of these, 22 also produced host artifacts, including `unicode-ident`. The remaining 18 dependencies produced only host artifacts. The inventory labels a package `wasm32` whenever Cargo emitted a target artifact for it. It includes source URLs, archive checksums, declared licenses and references to the [license texts](notices/rust-licenses.txt). The [Rust standard library notices](notices/rust-std.txt) come from the Rust 1.96.0 distribution. The inventory includes build tools and does not imply that every compiled function appears in the optimized binary.
+
+The engine uses unmodified source from three packages under the [Mozilla Public License 2.0](notices/MPL-2.0.txt). The corresponding source archives are [hpke-rs 0.7.0](https://static.crates.io/crates/hpke-rs/hpke-rs-0.7.0.crate), [hpke-rs-crypto 0.7.0](https://static.crates.io/crates/hpke-rs-crypto/hpke-rs-crypto-0.7.0.crate) and [hpke-rs-rust-crypto 0.7.0](https://static.crates.io/crates/hpke-rs-rust-crypto/hpke-rs-rust-crypto-0.7.0.crate).
+
+## Browser dependencies
+
+The [npm lockfile](package-lock.json) pins the browser libraries and build tools. The browser bundle includes code from Noble [curves](notices/curves.txt), [hashes](notices/hashes.txt) and [post-quantum](notices/post-quantum.txt). Include these notices and the engine notices when distributing a built demo. Playwright, esbuild and Prettier are development tools.
+
+## Integration examples and results
+
+The [AI mailbox example](ai/wave_mail.rs) uses a separate 6529 AI transport. The [Desktop patch](desktop/desktop-port.patch) concerns the public Desktop host. This repository excludes both applications' release binaries and operational configuration.
+
+The network experiments use disposable identities. Published records omit participant addresses, private profiles, message bodies and control endpoints. The [testing history](results/history.md) distinguishes the experiments with retained observations from those for which only aggregate results are available.

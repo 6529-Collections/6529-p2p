@@ -69,4 +69,4 @@ To repeat the experiment, use the [repository prerequisites](../../README.md#get
 REGIONAL_RUN=1 node lab/sparse.cjs fresh-output.json 5 both
 ```
 
-This command assumes the machines are already running. The operator provisions and retires them separately. After the experiment we verified termination of all 60 machines, removal of their temporary volumes and cleanup of the three security groups created for this run.
+This command assumes the machines are already running. The operator provisions and retires them separately. AWS confirmed termination of all 60 machines, removal of their temporary volumes and cleanup of the three security groups created for this run.

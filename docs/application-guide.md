@@ -1,10 +1,10 @@
 # Test your application over a real peer link
 
-Suppose two people share a spreadsheet. Alice sets cell B7 to 42. Her browser returns from `post()`. What can the interface truthfully say?
+Alice changes cell B7 to 42 in a spreadsheet she shares with Bob. Her browser returns from `post()`. What can the interface truthfully say?
 
 It can say that the local channel accepted the send. To say that Bob's copy changed, Alice needs evidence from Bob's application. To say the change survives a crash, she needs to know **when** Bob sends that evidence relative to the write. These are three different tests.
 
-This guide uses the [direct messaging module](../src/direct.mjs) to send Alice's edit to Bob and confirm that his browser applied it. It then shows when Bob's application would need to save the edit to survive a crash. The examples run from this private checkout with its locked dependencies in a disposable test environment. There is no published SDK.
+The [direct messaging module](../src/direct.mjs) sends Alice's edit to Bob and confirms that his browser applied it. To survive a crash, Bob's application also needs to save the edit. The examples run from source with locked dependencies in a disposable test environment.
 
 ## Run a one-cell replication test
 

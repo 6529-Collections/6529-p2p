@@ -1,0 +1,20 @@
+name: Proposed change
+description: Propose a protocol change, experiment or improvement to the documentation.
+labels: [enhancement, needs triage]
+body:
+  - type: markdown
+    attributes:
+      value: "Keep security reports private. See [SECURITY.md](https://github.com/6529-Collections/6529-p2p/blob/main/SECURITY.md)."
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should we solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you change?
+      description: Explain which participants would see different behavior and how you would test it.
+    validations:
+      required: true

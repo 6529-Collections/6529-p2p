@@ -1,6 +1,6 @@
 # What survives a broken connection?
 
-Imagine disconnecting every machine between Alice and Bob. Can Bob still receive an update that Alice made yesterday?
+The direct connection between Alice and Bob fails. Can Bob still receive an update that Alice made yesterday?
 
 The answer depends on where the update was when the machines stopped. If Alice saved the packet and can return, she can retry. If her laptop never returns, Bob needs a surviving copy somewhere else. If Bob already applied the update, the thing missing from the system may be a **receipt**.
 

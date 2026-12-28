@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem in a client, protocol example or test.
+labels: [bug, needs triage]
+body:
+  - type: markdown
+    attributes:
+      value: "This issue is public. Report possible vulnerabilities privately through [Security](https://github.com/6529-Collections/6529-p2p/security/advisories/new). Use synthetic data. Remove keys, addresses, invitations, message contents and other identifying details."
+  - type: input
+    id: version
+    attributes:
+      label: Commit, operating system and browser version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the mode, number of peers and any interruption or restart.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened?
+    validations:
+      required: true

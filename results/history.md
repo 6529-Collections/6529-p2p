@@ -1,6 +1,6 @@
 # Testing history
 
-From 25 to 28 December 2026 we tested three ways to distribute a message. In a forwarding tree, each reader sent the message to a few others. In the relay experiments, servers kept a journal and distributed copies to subscribers. In the direct experiments, devices exchanged messages over WebRTC and could use other peers to store messages while a recipient was offline.
+Three experiments show how a message can reach every member of a group. They ran from 25 to 28 December 2026. In a forwarding tree, each reader sent the message to a few others. In the relay experiments, servers kept a journal and distributed copies to subscribers. In the direct experiments, devices exchanged messages over WebRTC and could use other peers to store messages while a recipient was offline.
 
 These experiments used synthetic identities and traffic. A delivery counted once per recipient, so one message could account for thousands of deliveries. The public load test checked the bytes and sequence at each subscriber. The encrypted group tests required each recipient to decrypt and authenticate its copy. The direct tests checked the route and the application receipt.
 
