@@ -47,7 +47,7 @@ On Windows with Node 24.16.0 and Chromium 159.0.8154.6, `npm run check` passed s
 | Mailbox | Both modes recovered a lost response, reloaded, deduplicated and reconnected in both directions |
 | Local group | 37 messages per mode, including 30 after the helper disconnected |
 
-The local mesh run replaced three unqualified links before application traffic. Local ICE selection can vary. The test reports each replacement and fails if it cannot establish a qualifying path. Separately, two Rust AI processes on loopback passed the mailbox checks. [Rebuilding the engine](../specs/reproduction.md) matched the JS bindings and passed message exchange with the retained engine. Byte-for-byte WebAssembly reproduction remains open.
+The local mesh run replaced three unqualified links before application traffic. Local ICE selection can vary. The test reports each replacement and fails if it cannot establish a qualifying path. Separately, two Rust AI processes on loopback passed the mailbox checks. [Rebuilding the engine](../specs/reproduction.md) matched the JS bindings and passed message exchange with the retained engine. The initial builds differed byte for byte. The [corrected build procedure](../specs/reproduction.md#why-the-old-builds-differed) now enforces equality with the replacement engine.
 
 ## Other experiments with different topologies
 

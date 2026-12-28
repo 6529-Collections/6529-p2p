@@ -17,7 +17,7 @@ Use an authorized checkout of `6529-Collections/6529-ai` at `dbc9894d79b2a70d655
 The demo checks the exact installed-test SHA-256 of [engine.wasm](../src/engine.wasm) before bundling it.
 
 ```text
-dfe82fadb4691d6540691cad684cfa366d378f5934d58c9c25fb3629513ce9fe
+4f0209df1aa451cfb693b84c4f095340b39fbb69361595082c511b98008dd22e
 ```
 
 Use Python 3.12+, Node 24.16+, rustup with Rust 1.96.0, the `wasm32-unknown-unknown` target, and `wasm-bindgen-cli` 0.2.129. After installing npm dependencies, run the following commands from the root.
@@ -25,13 +25,22 @@ Use Python 3.12+, Node 24.16+, rustup with Rust 1.96.0, the `wasm32-unknown-unkn
 ```sh
 rustup target add --toolchain 1.96.0 wasm32-unknown-unknown
 cargo +1.96.0 install --locked wasm-bindgen-cli --version 0.2.129
-python -I scripts/check-engine.py
+python -I scripts/check-engine.py --repeat 2
 ```
 
-[The checker](../scripts/check-engine.py) builds in a temporary directory. It verifies the archived OpenMLS traits 0.6.0 checksum, changes both experimental suite identifiers from `0x0052` to `0x0020` in that copy and builds against the lockfile. Running Cargo on the bare source directory skips this preparation and will fail to resolve the local patch. The checker strips the generated default URL and fetch paths to require caller-supplied bytes. It checks the normalized JS bindings, prints the byte comparison and runs [cross-build tests](../tests/engine-cross.mjs) in both creator directions. The bundled engine stays untouched.
+[The checker](../scripts/check-engine.py) builds in a temporary directory. It verifies the archived OpenMLS traits 0.6.0 checksum, changes both experimental suite identifiers from `0x0052` to `0x0020` in that copy and builds against the lockfile. Running Cargo on the bare source directory skips this preparation and will fail to resolve the local patch. The checker removes the generated default URL and fetch paths to require caller-supplied bytes. It checks the normalized JS bindings, requires exact bytes and then runs [cross-build tests](../tests/engine-cross.mjs) in both creator directions. The bundled engine stays untouched. Each repetition uses a new directory and a separate Cargo target, sharing only the dependency cache and toolchain.
 
 * `--offline` uses cached crates. Provision the toolchain and target first.
-* `--exact` also requires byte identity and currently fails on the review host. Equal normalized bindings, successful joins and message exchange do not prove binary equivalence. The source of the byte differences remains open. Do not promote a rebuilt artifact on these checks alone.
+* `--repeat 2` runs two clean builds. The default is one. All runs enforce byte identity, including when using the older `--exact` option.
+* `--report target/rebuild.json` saves a new receipt only after all checks pass. Use a different filename for each run.
+
+### Why the old builds differed
+
+The patched traits crate used to live **outside** the MLS package root. Moving it between temporary directories changed the Cargo identity of that path dependency. In the two original builds, 123 of 128 compiled library filenames matched. Only the traits crate and its four OpenMLS dependents differed. Removing the variable path from the compiler flags alone still produced two different binaries.
+
+The checker now unpacks the verified archive inside the temporary package. The manifest refers to it as `./openmls_traits-0.6.0`. Compiler path remaps cover the home and registry directories without including the randomized build location. The JS bindings and binary are checked independently. No generated Wasm sections are dropped or reordered to manufacture equality.
+
+The reference build host is `x86_64-pc-windows-msvc` with Rust 1.96.0 and LLVM 22.1.2. The browser target is `wasm32-unknown-unknown`. The same binary runs on Linux Web and Windows Desktop. Recompiling on another host operating system is a separate claim. The first five installed rounds remain evidence for the earlier engine at commit `98bd99ebbb0eb25cb34b364bb4e7840247a064cf`.
 
 ## Review the Desktop change
 

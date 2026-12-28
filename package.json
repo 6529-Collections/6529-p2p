@@ -11,9 +11,11 @@
     "test": "node --test tests/*.test.mjs && node tests/discovery.cjs",
     "test:browser": "npm run build && node tests/browser.cjs && node tests/restart.cjs",
     "test:evidence": "node scripts/audit.mjs",
+    "test:engine": "python -I scripts/check-engine.py --repeat 2",
     "test:driver": "node tests/driver.cjs",
+    "test:example": "node tests/guide.mjs",
     "test:mesh": "node tests/mesh.cjs",
-    "check": "npm test && npm run test:driver && npm run test:evidence && npm run test:browser && npm run test:mesh"
+    "check": "npm test && npm run test:driver && npm run test:evidence && npm run test:example && npm run test:browser && npm run test:mesh"
   },
   "dependencies": {
     "@noble/hashes": "2.5.1",
