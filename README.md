@@ -12,15 +12,16 @@ Bitcoin lets people transfer value online without the permission of a financial 
 2. [Architecture](#architecture)
 3. [Protocol](#protocol)
 4. [Security and privacy](#security-and-privacy)
-5. [Application integration](#application-integration)
-6. [Integration into 6529](#integration-into-6529)
-7. [Getting started](#getting-started)
-8. [Testing and performance](#testing-and-performance)
-9. [Known limitations and open problems](#known-limitations-and-open-problems)
-10. [Roadmap](#roadmap)
-11. [Repository structure](#repository-structure)
-12. [Contributing](#contributing)
-13. [License](#license)
+5. [Post-quantum cryptography](#post-quantum-cryptography)
+6. [Application integration](#application-integration)
+7. [Integration into 6529](#integration-into-6529)
+8. [Getting started](#getting-started)
+9. [Testing and performance](#testing-and-performance)
+10. [Known limitations and open problems](#known-limitations-and-open-problems)
+11. [Roadmap](#roadmap)
+12. [Repository structure](#repository-structure)
+13. [Contributing](#contributing)
+14. [License](#license)
 
 ## Introduction
 
@@ -138,15 +139,35 @@ The implementation exercises a subset of this threat model with synthetic identi
 
 ### Message protection
 
+The pairing code binds keys to a session. Each deployment must separately authenticate accounts, authorize devices and distribute revocations.
+
 | Property | Public sessions | Private sessions |
 | --- | --- | --- |
 | Authorship | The receiver verifies an ECDSA P-256 signature over the event. | The receiver verifies the MLS sender and a separate application signature bound to the device and group epoch. |
 | Confidentiality | WebRTC protects the live connection. Anyone with the public application packet can read the content. | Messaging Layer Security (MLS) encrypts the application content for group members. A mailbox can store ciphertext without receiving a group key. |
 | Metadata | Forwarders can observe the message, its size and timing. | Packet sizes, timing and mailbox receipt metadata remain observable. |
 
-The [experimental private profile](specs/private.md) combines ML-KEM-768 and X25519 for key establishment and uses ML-DSA-44 for MLS authentication. Device grants bind an ML-DSA-65 application key. The direct demo uses separate SLH-DSA authorities for device approval and recovery. Private verification failures stop processing. There is no plaintext fallback.
+## Post-quantum cryptography
 
-The implementation uses a [locally adapted OpenMLS cipher suite](specs/reproduction.md#check-the-webassembly-engine). Compatibility with independent implementations and post-quantum protection across the full network stack remain unverified. The pairing code binds keys to a session. A deployment must separately authenticate accounts, authorize devices and distribute revocations.
+A private conversation may need to remain confidential for decades. An adversary can record encrypted traffic today in the hope that a future quantum computer will break the classical key exchange. A software upgrade years later cannot protect the copy the adversary already holds. This threat is known as **harvest now, decrypt later**.
+
+Private sessions use **hybrid post-quantum key establishment**. The [experimental MLS profile](specs/private.md) combines ML-KEM-768 with X25519 so that breaking X25519 alone should be insufficient to recover the shared secret. MLS derives a fresh symmetric key for each message from the group's secret state. The sender uses that key with ChaCha20-Poly1305 to encrypt the message.
+
+| Function | Algorithm | Role in the protocol |
+| --- | --- | --- |
+| Key establishment | [ML-KEM-768](https://csrc.nist.gov/pubs/fips/203/final) + X25519 | Combines post-quantum and classical contributions to the shared secret. |
+| Message encryption | ChaCha20-Poly1305 | Protects each private message with a symmetric key derived by MLS. |
+| MLS authentication | [ML-DSA-44](https://csrc.nist.gov/pubs/fips/204/final) | Authenticates signed MLS protocol messages under the sender's MLS credential. |
+| Application signatures | ML-DSA-65 | Binds the message text to the group, conversation type, membership epoch and authoring device. |
+| Device authorization and recovery | [SLH-DSA-SHAKE-128s](https://csrc.nist.gov/pubs/fips/205/final) | The direct client uses separate keys to approve an initial device grant and authorize its replacement. |
+
+The [sending client](src/client.mjs) signs the application message before passing it to [MLS](native/mls-wasm/src/device.rs) for encryption. The receiver verifies both the MLS sender and the application signature before releasing the text. A failed check stops processing. Private sessions never fall back to plaintext.
+
+### What the tests establish
+
+The [signature tests](tests/signatures.test.mjs) verify device approval, recovery and application signatures in both directions between the JavaScript implementation and OpenSSL. The [engine tests](results/engine/README.md) verify that the committed and rebuilt copies of the same MLS implementation can exchange private messages.
+
+The [locally adapted OpenMLS cipher suite](specs/reproduction.md#check-the-webassembly-engine) still needs independent security review and interoperability testing with another MLS implementation. These tests do not establish post-quantum protection for the full network stack. Public messages still use classical ECDSA P-256 signatures.
 
 ## Application integration
 
