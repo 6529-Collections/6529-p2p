@@ -1,7 +1,5 @@
 Copyright notices for The Rust Standard Library
 
-Copyright notices for The Rust Standard Library
-
 Table of Contents
 
     Short version for non-lawyers
