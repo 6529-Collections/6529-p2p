@@ -1,8 +1,10 @@
 # Integrating P2P and relays into 6529 Desktop and AI
 
-We plan to build peer-to-peer messaging into 6529 Desktop and 6529 AI using the modules in this repository. Desktop users would exchange Wave messages directly when both devices are reachable. With their consent, a 6529 AI node could relay messages or store them temporarily while a recipient is offline. The [application guide](application-guide.md) shows how another application can use the same direct messaging module.
+The goal is for the members of a Wave to run their own communications network. Members should be able to choose a client, operate a node and agree on who can participate. They should be able to replace a relay without asking its operator to transfer their identities, their keys or the group's history.
 
-The decisive test is to change the route without changing who authored a message, who may read it, or how many times it affects the conversation.
+We plan to use direct peer connections for ordinary traffic between reachable Desktop clients. Operators of 6529 AI nodes could offer forwarding and temporary storage to participants who choose them. The [application guide](application-guide.md) shows how another application can use the same direct messaging module.
+
+The first integration test changes the route while preserving who authored a message, who may read it and how many times it affects the conversation.
 
 ## What exists today
 
@@ -35,7 +37,15 @@ flowchart TB
 
 **AI owns a bounded storage and forwarding decision.** An operator decides whether to accept custody, from whom, for how long and at what cost. An outside relay needs no group key. It can observe public content, packet sizes, timing and traffic patterns. It can delay or discard a packet. A node that stores private ciphertext gains no right to read the conversation or submit its contents to a model.
 
-**Membership belongs to a separate authority.** A connection proves reachability. A signed event links bytes to a key. Neither decides whether that key still belongs to an authorized device. Define how long cached authority remains usable during an outage, which operations must stop when it expires, and what happens to messages composed before a removal. Two isolated replicas cannot learn about a revocation that neither has received.
+**Wave members need independently verifiable membership rules.** A connection proves reachability. A signed event links bytes to a key. Each client also needs evidence that the key belongs to an authorized device under the rules of that Wave. The design must specify who can change membership, how long cached decisions remain valid and what happens to messages composed before a removal. Two isolated replicas cannot learn about a revocation that neither has received.
+
+## Verifying independence
+
+Begin with all hosted services available. Trace which systems introduce peers, authorize devices, carry each message and retain the copies needed to recover. Identify any shared dependency that can exclude a participant across otherwise independent clients or relays.
+
+Next, have one relay selectively refuse a sender's packets while continuing to serve everyone else. Have the participants replace it with a node they operate. Retry the packets from the sender's saved outbox. Verify that recipients can authenticate the same sender and recover the missing messages without the old relay's cooperation. Repeat with private messages and check that the new relay receives no group keys.
+
+Finally, repeat the exchange with all hosted 6529 services disconnected. Record separately what existing members can do, whether a new member can join and whether a removed member can regain access. Continuing an established session answers only the first question.
 
 ## The first integration experiment
 

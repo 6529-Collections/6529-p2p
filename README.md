@@ -1,10 +1,10 @@
 # 6529 P2P
 
-6529 P2P implements three protocols for applications that exchange messages between devices. Two peers can communicate directly over WebRTC. A pair of mailbox nodes can store messages while a recipient is offline. In a group, a third member can help two peers restore a broken connection.
+The purpose of 6529 P2P is to preserve the freedom to communicate and organize across generations, regardless of who holds power.
 
-At 6529, our goal is to keep Waves available when 6529.io goes offline. We plan to integrate direct messaging into **6529 Desktop** and let operators of **6529 AI** nodes offer relay and mailbox services. Other applications can use the same networking code. The [application guide](docs/application-guide.md) shows how to replicate a spreadsheet edit between two browsers.
+Bitcoin lets people transfer value online without the permission of a financial intermediary. Ethereum extends that principle to the execution of programs and agreements. The 6529 Network aims to extend it to human coordination.
 
-The three protocols currently run independently. They use different session identifiers, message formats and ordering rules. Switching a live conversation from one protocol to another without duplicating or losing an update remains an open integration problem. Use disposable identities and synthetic data while the software is under development.
+6529 P2P implements messaging protocols for applications whose participants operate the network themselves. Peers can exchange signed public messages and end-to-end encrypted private messages, operate relays and store messages for one another.
 
 ## Contents
 
@@ -24,9 +24,19 @@ The three protocols currently run independently. They use different session iden
 
 ## Introduction
 
-Once two devices have paired, they should be able to resume a conversation without contacting the service that introduced them. To do so, they need to authenticate each other, find a working route and agree on which messages each has already processed.
+A community can put its treasury and voting rules on a blockchain and still depend on a single company to discuss how to spend the money. Whoever controls which proposals reach the community can influence the outcome of a vote without changing a single ballot.
 
-Consider a device that sends an update and loses its connection before the reply arrives. The recipient may have committed the update, or the connection may have failed before the update arrived. Both outcomes look identical to the sender. To retry safely, the sender must retain the original update and the recipient must recognize a duplicate even after a restart.
+Surveillance can affect a group's ability to organize long before anyone blocks a message. A record of who spoke to whom can reveal the membership of a political movement. An archive of private discussions can expose its plans, sources and internal disagreements. AI systems can search millions of conversations for patterns that once required teams of analysts to identify.
+
+Communications infrastructure can outlast the institutions that built it. Governments change, companies change hands and intelligence agencies acquire new capabilities. A decision to collect and retain messages today gives future holders of those records power over people who may have trusted the original custodian.
+
+### Public speech and private association
+
+Public communication depends on the freedom to publish and redistribute information. If a distributor refuses to carry a signed statement, another peer can pass it on. Readers can verify the signature against the author's public key regardless of who delivered the copy.
+
+Private communication depends on the freedom to choose who can read a message. End-to-end encryption lets a group entrust a relay with delivery while keeping the decryption keys on members' devices. A relay compelled to surrender its records can disclose stored ciphertext and any metadata it retained. It cannot hand over keys it never possessed.
+
+These properties are independent. An encrypted service can still refuse delivery. A direct connection can still expose the participants' network addresses. The design goal is for people to choose their software, establish their own membership rules and change who carries their messages without losing their identities, their relationships or their history.
 
 ## Architecture
 
@@ -37,6 +47,8 @@ A **peer** is a device participating in a session. A **relay** forwards data on 
 | [Direct messaging](specs/transport.md#direct-messages) | Two devices | Each direction has its own sequence number and hash chain. Both participants can send concurrently. |
 | [Mailbox delivery](specs/mailbox.md) | Two paired devices and two selected mailbox nodes | The devices alternate turns and persist one pending item at a time. |
 | [Group repair](specs/transport.md#three-peers) | Three group members | The participants share a history. The protocol prescribes one author per turn. |
+
+These protocols currently use different session identifiers, message formats and ordering rules. Switching a live conversation between them without losing or duplicating an update remains an open integration problem.
 
 ### Establishing a connection
 
@@ -110,7 +122,21 @@ This prevents a retry from advancing the recipient's saved history twice while t
 
 ## Security and privacy
 
-The protocols assume that participants authenticate the initial exchange and retain control of their devices. A network intermediary or mailbox operator may delay, discard, replay or substitute packets. The endpoints check authorship and message history. They cannot force a relay to retain data or deliver it on time.
+### Threat model
+
+The threat model includes governments, intelligence agencies, corporations and coalitions acting across jurisdictions. A government can compel several providers to act together. An attacker can compromise a service they all depend on. Even independently operated relays can share a hosting provider, a directory or a software distribution channel.
+
+| Adversary capability | Protocol response and remaining exposure |
+| --- | --- |
+| Obtain a relay's stored messages | Private message bodies remain encrypted if the group keys stay secret. Public content, timing and packet sizes can be exposed. |
+| Alter, substitute or replay packets | Endpoints verify the sender and expected history. These checks depend on an authenticated initial exchange and intact local state. |
+| Observe traffic across networks | An observer may correlate IP addresses and timing to infer relationships. The protocols provide no anonymity guarantee. |
+| Block discovery or compel relays to refuse service | Peers with a working direct path can continue exchanging messages. If every usable path is blocked, delivery stops. |
+| Compromise a device or distribute a malicious client | Software with access to plaintext can copy it before encryption or after decryption. The protocols assume participants control their endpoints. |
+
+The implementation exercises a subset of this threat model with synthetic identities. It has yet to demonstrate resistance to coordinated censorship or surveillance at scale.
+
+### Message protection
 
 | Property | Public sessions | Private sessions |
 | --- | --- | --- |
@@ -140,7 +166,7 @@ The [runnable example](docs/application-guide.md#run-a-one-cell-replication-test
 
 ## Integration into 6529
 
-A Wave is a shared conversation on 6529. Under the [integration plan](docs/6529-integration.md), each user's device verifies authorship and membership and maintains its own history. A relay operator decides which packets to store, for whom and for how long.
+A Wave is a shared conversation on the 6529 Network. The goal is for its participants to operate the Wave themselves. Under the [integration plan](docs/6529-integration.md), each participant's device verifies authorship and membership and maintains its own history. Participants can run their own relays or select relays operated by others.
 
 | Component | Intended role | Work remaining |
 | --- | --- | --- |
@@ -149,11 +175,11 @@ A Wave is a shared conversation on 6529. Under the [integration plan](docs/6529-
 | 6529.io | Let browser users participate directly while the page can run. | Integrate the browser endpoint with Wave membership, local storage and the application's connection lifecycle. |
 | 6529 Mobile | Resume from saved state when the operating system permits network access. | Test suspension, wakeup, battery cost and transitions between cellular and Wi-Fi networks. |
 
-The installed-client runs used an external harness for initial pairing and public STUN for address discovery. The clients exchanged traffic directly after rediscovery with both mailbox processes stopped. Initial enrollment, membership updates and recovery from lost credentials while all 6529 services are offline remain open problems.
+The installed-client runs used an external harness for initial pairing and public STUN for address discovery. The clients exchanged traffic directly after rediscovery with both mailbox processes stopped. Independent enrollment, membership updates and credential recovery still require design and testing.
 
 ## Getting started
 
-Use Node.js 24.16 or later with npm. From the repository root, install the locked dependencies and build the standalone browser demo.
+The protocols are under development. Use disposable identities and synthetic data. With Node.js 24.16 or later and npm, run these commands from the repository root to build the standalone browser demo.
 
 ```sh
 npm ci --ignore-scripts
@@ -224,7 +250,7 @@ In a separate [reproducibility check](results/engine/README.md), five clean buil
 The first priority is to preserve one logical conversation across routes. The following milestones describe what a successful implementation must demonstrate.
 
 1. **Retry across routes.** Deliver an update directly, lose the receipt, restart the sender and retry through a mailbox. The receiver must return the original result without applying the update again. Reusing the same operation ID with different content must fail.
-2. **Operate through a service outage.** Start with authorized devices, disconnect all hosted 6529 services and restart both clients. Verify rediscovery and bidirectional delivery. Record every remaining external dependency and what happens when authorization expires.
+2. **Verify independence from a common provider.** Have participants run their own nodes and exchange messages while hosted services are available. Verify which systems actually handle discovery, authorization and delivery. Then disconnect the hosted services, restart both clients and repeat. Record every remaining dependency and what happens when authorization expires.
 3. **Test independent networks.** Repeat the public and private exchanges across home broadband, cellular and restrictive NATs. Include failed attempts in connection rates and measure delivery after device sleep and network changes.
 4. **Recover group state.** Remove a device during a partition, rotate the group keys and restore an older profile. Verify that stale state cannot authorize new messages or decrypt subsequent group traffic.
 5. **Measure the cost of participation.** Increase group size and churn while recording time to receipt, per-device traffic, relay storage and recovery time after losing a peer.
