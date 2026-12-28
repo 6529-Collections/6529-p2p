@@ -4,7 +4,7 @@ From 25 to 28 December 2026 we tested three ways to distribute a message. In a f
 
 These experiments used synthetic identities and traffic. A delivery counted once per recipient, so one message could account for thousands of deliveries. The public load test checked the bytes and sequence at each subscriber. The encrypted group tests required each recipient to decrypt and authenticate its copy. The direct tests checked the route and the application receipt.
 
-The [installed-client records](README.md), [regional mesh measurements](regional/README.md) and [engine build receipts](engine/README.md) are available here. The earlier experiments are summaries of separate lab reports. The repository does not include their raw logs or a way to reproduce those deployments. We report failed attempts separately where the records distinguish them.
+The [installed-client records](README.md), [regional mesh measurements](regional/README.md), [300-participant forwarding measurements](sparse/README.md) and [engine build receipts](engine/README.md) are available here. The earlier experiments are summaries of separate lab reports. The repository does not include their raw logs or a way to reproduce those deployments. We report failed attempts separately where the records distinguish them.
 
 ## Public message distribution
 
@@ -182,7 +182,7 @@ The first local rebuild exchanged authenticated private messages with the commit
 
 | Command | What it checks |
 | --- | --- |
-| `npm run test:evidence` | The [auditor](../scripts/audit.mjs) recomputes counts, outage minimums and percentiles from ten redacted round records and checks the recorded engine build receipts. It also [checks the regional measurements](../scripts/regional-audit.mjs). |
+| `npm run test:evidence` | The [auditor](../scripts/audit.mjs) recomputes counts, outage minimums and percentiles from ten redacted round records and checks the recorded engine build receipts. It also checks the [regional mesh](../scripts/regional-audit.mjs) and [forwarding measurements](../scripts/sparse-audit.mjs). |
 | `npm run check` | The local suite checks signatures, discovery, driver recovery, the evidence records, the application example, browser exchanges, mailbox retries and three-peer repair. |
 | `npm run test:engine` | With the [reference toolchain](engine/README.md), this builds the engine twice and compares the outputs with the pinned files. |
 
