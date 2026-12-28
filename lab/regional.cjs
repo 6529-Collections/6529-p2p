@@ -9,7 +9,7 @@ const [out, howMany = '1', kind = 'both', size = '4', startAt = '1'] =
 const rounds = Number(howMany),
   n = Number(size),
   remote = process.env.REGIONAL_RUN === '1'
-assert([4, 8, 12, 16, 20, 24, 28, 32].includes(n) && rounds >= 1 && rounds <= 5)
+assert([4, 8, 12, 16, 20, 24, 28, 32, 48].includes(n) && rounds >= 1 && rounds <= 5)
 assert(['both', 'public', 'private'].includes(kind))
 const bundles = buildSync({
   entryPoints: ['lab/regional.mjs'],

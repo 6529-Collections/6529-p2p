@@ -37,7 +37,7 @@ export async function member(mode, id, n, remote) {
     ['public', 'private'].includes(mode) &&
       Number.isInteger(n) &&
       n >= 4 &&
-      n <= 32 &&
+      n <= 48 &&
       Number.isInteger(id) &&
       id >= 0 &&
       id < n,
