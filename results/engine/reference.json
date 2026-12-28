@@ -1,0 +1,36 @@
+{
+  "cleanBuilds": [
+    {
+      "started": "2026-12-28T10:39:24.453+00:00",
+      "finished": "2026-12-28T10:40:43.178+00:00",
+      "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)",
+      "host": "x86_64-pc-windows-msvc",
+      "llvm": "22.1.2",
+      "cargo": "cargo 1.96.0 (30a34c682 2026-05-25)",
+      "target": "wasm32-unknown-unknown",
+      "wasmBindgen": "0.2.129",
+      "traitsArchive": "ac13edad8698eb1917cbc1dab99591fa1594d84320904fe3fc5121854f95831c",
+      "lock": "51925d9c606372f5cd8a33509f3c07799d7c268e61c495cc78dc54766a89f4c5",
+      "engine": "4f0209df1aa451cfb693b84c4f095340b39fbb69361595082c511b98008dd22e",
+      "bytes": 2474124,
+      "normalizedBindings": "a85e2aa0a9c5abc0a514055a2377ea589aabc101202e06a2925f427795bb942f",
+      "crossBuildPassed": true
+    },
+    {
+      "started": "2026-12-28T10:40:43.616+00:00",
+      "finished": "2026-12-28T10:42:03.407+00:00",
+      "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)",
+      "host": "x86_64-pc-windows-msvc",
+      "llvm": "22.1.2",
+      "cargo": "cargo 1.96.0 (30a34c682 2026-05-25)",
+      "target": "wasm32-unknown-unknown",
+      "wasmBindgen": "0.2.129",
+      "traitsArchive": "ac13edad8698eb1917cbc1dab99591fa1594d84320904fe3fc5121854f95831c",
+      "lock": "51925d9c606372f5cd8a33509f3c07799d7c268e61c495cc78dc54766a89f4c5",
+      "engine": "4f0209df1aa451cfb693b84c4f095340b39fbb69361595082c511b98008dd22e",
+      "bytes": 2474124,
+      "normalizedBindings": "a85e2aa0a9c5abc0a514055a2377ea589aabc101202e06a2925f427795bb942f",
+      "crossBuildPassed": true
+    }
+  ]
+}

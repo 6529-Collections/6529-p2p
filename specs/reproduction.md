@@ -40,6 +40,8 @@ The patched traits crate used to live **outside** the MLS package root. Moving i
 
 The checker now unpacks the verified archive inside the temporary package. The manifest refers to it as `./openmls_traits-0.6.0`. Compiler path remaps cover the home and registry directories without including the randomized build location. The JS bindings and binary are checked independently. No generated Wasm sections are dropped or reordered to manufacture equality.
 
+See the [five rebuild receipts and the mismatch control](../results/engine/README.md).
+
 The reference build host is `x86_64-pc-windows-msvc` with Rust 1.96.0 and LLVM 22.1.2. The browser target is `wasm32-unknown-unknown`. The same binary runs on Linux Web and Windows Desktop. Recompiling on another host operating system is a separate claim. The first five installed rounds remain evidence for the earlier engine at commit `98bd99ebbb0eb25cb34b364bb4e7840247a064cf`.
 
 ## Review the Desktop change

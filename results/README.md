@@ -1,5 +1,7 @@
 # Test results
 
+[Reproducible engine builds and controls](engine/README.md)
+
 ## Five installed-client rounds · 28 December 2026 UTC
 
 **All five full attempts passed.** These were development clients running synthetic conversations between an installed Chromium PWA on Ubuntu 24.04 and a Windows Tauri debug host with WebView2. They used separate cloud machines, public addresses and VPCs in one region. Each round started with clean profiles and reopened those profiles within the round.
