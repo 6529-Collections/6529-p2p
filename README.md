@@ -6,6 +6,8 @@ Bitcoin lets people transfer value online without the permission of a financial 
 
 6529 P2P implements messaging protocols for applications whose participants operate the network themselves. Peers can exchange signed public messages and end-to-end encrypted private messages, operate relays and store messages for one another.
 
+The implementation is experimental. Use disposable identities and synthetic messages. See the [questions for reviewers](REVIEWING.md#questions-for-protocol-reviewers) and [security policy](SECURITY.md).
+
 ## Contents
 
 1. [Introduction](#introduction)
@@ -141,7 +143,7 @@ The threat model includes governments, intelligence agencies, corporations and c
 | Obtain a relay's stored messages | Private message bodies remain encrypted if the group keys stay secret. Public content, timing and packet sizes can be exposed. |
 | Alter, substitute or replay packets | Endpoints verify the sender and expected history. These checks depend on an authenticated initial exchange and intact local state. |
 | Observe traffic across networks | An observer may correlate IP addresses and timing to infer relationships. The protocols provide no anonymity guarantee. |
-| Block discovery or compel relays to refuse service | Peers with a working direct path can continue exchanging messages. If every usable path is blocked, delivery stops. |
+| Block discovery or compel relays to refuse service | Peers can continue exchanging messages over an established direct session while that session stays open. A new connection needs a working introduction or rediscovery path. |
 | Compromise a device or distribute a malicious client | Software with access to plaintext can copy it before encryption or after decryption. The protocols assume participants control their endpoints. |
 
 The implementation exercises a subset of this threat model with synthetic identities. It has yet to demonstrate resistance to coordinated censorship or surveillance at scale.
@@ -248,7 +250,7 @@ The optional `npm run test:engine` command builds the MLS engine twice from sour
 
 ## Testing and performance
 
-We tested two ways to connect a Wave across four regions. In the full mesh, 48 participants each connected directly to the other 47. In the [larger experiment](results/sparse/README.md), 300 participants each connected to eight neighbors. Those neighbors forwarded messages to the rest of the Wave. The two networks used 1,128 and 1,200 simultaneous WebRTC connections respectively.
+Two experiments connected a Wave across four regions. In the full mesh, 48 participants each connected directly to the other 47. In the [larger experiment](results/sparse/README.md), 300 participants each connected to eight neighbors. Those neighbors forwarded messages to the rest of the Wave. The two networks used 1,128 and 1,200 simultaneous WebRTC connections respectively.
 
 | Experiment | What we measured |
 | --- | --- |
@@ -314,10 +316,12 @@ The first priority is to preserve one logical conversation across routes. The fo
 
 ## Contributing
 
+We welcome independent review of the protocol and implementation. The [review guide](REVIEWING.md) lists questions about delivery, membership, metadata and interoperability. Report suspected vulnerabilities [privately](SECURITY.md). Read the [contribution guide](CONTRIBUTING.md) before opening a pull request.
+
 For a protocol change, describe the state transition you are changing and how a peer running the previous version will behave. Update the relevant specification and include a test that exercises the failure case. For a performance claim, include the source revision, topology, workload, failures and measurements needed to reproduce it.
 
 Run `npm run check` before opening a pull request. Use synthetic identities and redact addresses, pairing data, keys and message contents from shared records. Keep changes to public and private behavior independently testable.
 
 ## License
 
-The project has no repository-wide license. Individual components retain their upstream terms. The [distribution review](THIRD_PARTY.md) lists the source provenance, third-party notices and checks required before publication. The repository remains private pending owner approval.
+The [Apache License, Version 2.0](LICENSE) covers the original work in this repository. The [MLS device](native/mls-wasm/LICENSE) retains its MIT license. See [licenses and source provenance](THIRD_PARTY.md) for the remaining components.

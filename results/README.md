@@ -1,5 +1,7 @@
 # Test results
 
+The reports cover installed applications, group communication and reproducible builds. Each report identifies the workload and the evidence available for review.
+
 [Forwarding with 300 participants](sparse/README.md) · [Direct delivery across four regions](regional/README.md) · [Testing history](history.md) · [Reproducible engine builds and controls](engine/README.md)
 
 ## Eight neighbors per participant, 28 December 2026
@@ -49,7 +51,7 @@ Run `npm run test:evidence` to check the per-round observations, outage minimums
 
 ## Rechecks of this repository
 
-On Windows with Node 24.16.0 and Chromium 159.0.8154.6, `npm run check` passed seven unit tests, discovery, driver interruption, the evidence audit and the following local experiments.
+The original Windows run used Node 24.16.0 and Chromium 159.0.8154.6. The local suite passed seven unit tests, discovery, driver interruption, the evidence audit and the experiments below.
 
 | Experiment | Result |
 | --- | --- |
