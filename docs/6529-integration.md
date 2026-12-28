@@ -4,7 +4,7 @@ The goal is for the members of a Wave to run their own communications network. M
 
 We plan to use direct peer connections for ordinary traffic between reachable Desktop clients. Operators of 6529 AI nodes could offer forwarding and temporary storage to participants who choose them. The [application guide](application-guide.md) shows how another application can use the same direct messaging module.
 
-The first integration test changes the route while preserving who authored a message, who may read it and how many times it affects the conversation.
+The central design decision is to separate the identity of a message from the route a packet takes. A participant can change relays without having to start a new conversation or ask the original author to sign again.
 
 ## What exists today
 
@@ -12,7 +12,7 @@ The first integration test changes the route while preserving who authored a mes
 | --- | --- | --- |
 | Desktop | A standalone browser demo, a [port-selection patch](../desktop/desktop-port.patch) and [installed development-client observations](../results/README.md) | Product UI, authenticated device binding, durable state ownership and lifecycle integration |
 | AI | A [Rust example](../ai/wave_mail.rs) for the separate AI networking library and a [local pair runner](../ai/pair.cjs) | Operator opt-in, protected identities, admission, quotas, retention, upgrades and recovery |
-| Delivery | Direct chat, three-member repair and paired mailbox tests with different formats | A shared identity for the same logical operation across routes and an explicit conflict policy |
+| Delivery | The [Wave receiver](../src/wave-batch.mjs) recognizes forwarded copies within a live session. The paired mailbox example persists a separate transcript. | Persist the Wave receiver's decision with the message, its MLS state and the receipt. Carry the original envelope through a mailbox. |
 | Privacy | An [experimental private group profile](../specs/private.md) and separate public signatures | Independent review, enrollment and revocation policy, protected storage and migration tests |
 
 The AI example uses no model or inference service. The Desktop patch concerns which local origin a webview can load. Neither artifact installs a messaging feature in a released application.
@@ -39,6 +39,16 @@ flowchart TB
 
 **Wave members need independently verifiable membership rules.** A connection proves reachability. A signed event links bytes to a key. Each client also needs evidence that the key belongs to an authorized device under the rules of that Wave. The design must specify who can change membership, how long cached decisions remain valid and what happens to messages composed before a removal. Two isolated replicas cannot learn about a revocation that neither has received.
 
+## What happens when a route changes?
+
+Suppose Alice's laptop sends message 42 directly to Bob. Bob accepts it and his acknowledgement gets lost. Alice's laptop retries through a third peer. The forwarding peer can change the route, but it cannot change the author, content or position of message 42 without invalidating the authentication.
+
+In the [sparse network experiment](../lab/sparse.mjs), the identity of a message consists of the Wave, public or private mode, author device and sequence number. Each author's history commits to the previous message. Alice's message 42 follows her message 41. Bob can send his own message 42 concurrently. Two recipients who observe those messages in opposite orders can agree on both author histories.
+
+The receiver checks that the author is still eligible before consulting its receipt cache. If it recognizes the exact packet, it returns the cached receipt. For a new packet it verifies the signature or opens and authenticates the MLS ciphertext, checks the sequence and predecessor, then advances the author's history. A gap or conflicting update stops that stream. The experiment keeps the latest 64 packet receipts per author in memory. Its Wave ID derives from a fixed test roster. A deployed client needs a stable Wave ID across membership changes and an independently verified record of each membership epoch.
+
+Desktop should commit its outbox before the first send. On receipt it should persist the message, history, resulting cryptographic state and acknowledgement in one transaction. If an acknowledgement is lost, the sender can retry the original bytes over any authorized path. This would let an AI node carry an encrypted message without becoming a member. The experiment below tests the additional guarantees needed after a restart.
+
 ## Verifying independence
 
 Begin with all hosted services available. Trace which systems introduce peers, authorize devices, carry each message and retain the copies needed to recover. Identify any shared dependency that can exclude a participant across otherwise independent clients or relays.
@@ -47,7 +57,7 @@ Next, have one relay selectively refuse a sender's packets while continuing to s
 
 Finally, repeat the exchange with all hosted 6529 services disconnected. Record separately what existing members can do, whether a new member can join and whether a removed member can regain access. Continuing an established session answers only the first question.
 
-## The first integration experiment
+## Next experiment for Desktop and AI
 
 Start with two already authorized devices and one synthetic operation. This experiment deliberately spans the direct and mailbox paths. The existing tests exercise its components separately.
 

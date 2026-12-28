@@ -6,15 +6,16 @@ The answer depends on where the update was when the machines stopped. If Alice s
 
 This suggests three independent experiments. Change the route. Change the set of machines that are online. Change which processes remember the past. Keep track of the evidence that survives each change.
 
-## Three distinct protocols
+## Delivery and recovery experiments
 
 | Experiment | Participants | Ordering rule | What can survive |
 | --- | --- | --- | --- |
 | [Direct chat](../src/direct.mjs) | Two endpoints | One chain per direction | Simultaneous sends in a live session |
 | [Group repair](../src/mesh.mjs) | Three group members | One prescribed author per turn | Loss of one edge, then disconnection of the helper |
 | [Mailbox](../src/recover.mjs) | Two endpoints and two selected stores | Alternating authors, one pending item | Reload and retransmission with retained state |
+| [Wave forwarding](../specs/forwarding.md) | 300 participants with eight neighbors each | A sequence and history digest per author | Delivery of the same packet over more than one path in a live session |
 
-The protocols share code and use different group identifiers, event formats and histories. There is no automatic transition from chat to mailbox. To build one conversation spanning all three routes, an application would first need a common operation identity and a rule for reconciling divergent histories.
+The examples have separate session formats. The [6529 design](6529-integration.md) places identity and ordering above delivery. A device creates one authenticated message and retains it for retransmission. The [experimental receiver](../src/wave-batch.mjs) checks the Wave, visibility, author, sequence and preceding history digest. It recognizes an exact repeat before consuming another MLS generation. The client still needs to persist the accepted history and receipt across restarts and implement this contract in the mailbox adapter.
 
 ## An open channel is only the first observation
 

@@ -48,10 +48,17 @@ A **peer** is a device participating in a session. A **relay** forwards data on 
 | [Direct messaging](specs/transport.md#direct-messages) | Two devices | Each direction has its own sequence number and hash chain. Both participants can send concurrently. |
 | [Mailbox delivery](specs/mailbox.md) | Two paired devices and two selected mailbox nodes | The devices alternate turns and persist one pending item at a time. |
 | [Group repair](specs/transport.md#three-peers) | Three group members | The participants share a history. The protocol prescribes one author per turn. |
+| [Wave forwarding](specs/forwarding.md) | 300 participants, each with eight direct neighbors | Every author has an independent sequence. Direct and forwarded copies use the same message identity. |
 
 The [full mesh experiment](specs/transport.md#concurrent-senders-in-a-full-mesh) uses a separate ordering rule. All participants can send concurrently within a batch. Each waits for every other active participant before advancing.
 
-These protocols currently use different session identifiers, message formats and ordering rules. Switching a live conversation between them without losing or duplicating an update remains an open integration problem.
+### One message, several routes
+
+Suppose Alice sends a message directly to Bob. Bob receives it, but his acknowledgement is lost. A third peer forwards another copy. Bob's device should acknowledge it again and display Alice's message only once.
+
+The [proposed design](docs/6529-integration.md) gives each message a stable identity within its Wave. The author signs it once and, in a private Wave, encrypts it for the group. Peers can forward the same bytes, and an optional mailbox on a 6529 AI node can hold them for later delivery. A change of route preserves the author's sequence number, the group's membership rules and the privacy of the Wave.
+
+The first three experiments each defined their own session and ordering rules. The forwarding experiment tests a common rule for direct and indirect delivery. The [Wave receiver](src/wave-batch.mjs) tracks a separate sequence for each author in memory. Two authors can send at the same time. Recipients check each author's sequence independently, so they can agree on the contents of the Wave even if they display concurrent messages in different orders. The next step for Desktop is to save the message and its receipt together so the same rule survives a restart and delayed delivery from a mailbox.
 
 ### Establishing a connection
 
@@ -153,7 +160,7 @@ The pairing code binds keys to a session. Each deployment must separately authen
 
 A private conversation may need to remain confidential for decades. An adversary can record encrypted traffic today in the hope that a future quantum computer will break the classical key exchange. A software upgrade years later cannot protect the copy the adversary already holds. This threat is known as **harvest now, decrypt later**.
 
-Private sessions use **hybrid post-quantum key establishment**. The [experimental MLS profile](specs/private.md) combines ML-KEM-768 with X25519 so that breaking X25519 alone should be insufficient to recover the shared secret. MLS derives a fresh symmetric key for each message from the group's secret state. The sender uses that key with ChaCha20-Poly1305 to encrypt the message.
+Private sessions use **hybrid post-quantum key establishment**. The [experimental MLS profile](specs/private.md) combines ML-KEM-768 with X25519 so that breaking X25519 alone should be insufficient to recover the shared secret. MLS derives a fresh symmetric key for each application envelope from the group's secret state. The sender uses that key with ChaCha20-Poly1305 to encrypt the envelope. In the [forwarding experiment](specs/forwarding.md), a sender can put up to eight queued messages in one envelope. Those messages share a key and a signature.
 
 | Function | Algorithm | Role in the protocol |
 | --- | --- | --- |
@@ -230,7 +237,7 @@ npm run check
 
 | Command | Coverage |
 | --- | --- |
-| `npm test` | Signatures, device grants, membership updates, discovery and startup |
+| `npm test` | Signatures, device grants, membership updates, discovery, startup, forwarding and duplicate delivery |
 | `npm run test:example` | The application guide's two-browser spreadsheet example |
 | `npm run test:driver` | Worker exits before and after a write |
 | `npm run test:browser` | Direct delivery, page reloads, mailbox retries and rediscovery |
@@ -241,10 +248,11 @@ The optional `npm run test:engine` command builds the MLS engine twice from sour
 
 ## Testing and performance
 
-We tested direct delivery with up to **48 machines across four regions**. Each participant sent messages directly to the other 47 over WebRTC. The group maintained 1,128 simultaneous connections. In the earlier 8,000-device experiments, a forwarding tree or a relay distributed messages on behalf of their authors.
+We tested two ways to connect a Wave across four regions. In the full mesh, 48 participants each connected directly to the other 47. In the [larger experiment](results/sparse/README.md), 300 participants each connected to eight neighbors. Those neighbors forwarded messages to the rest of the Wave. The two networks used 1,128 and 1,200 simultaneous WebRTC connections respectively.
 
 | Experiment | What we measured |
 | --- | --- |
+| [Forwarding across four regions](results/sparse/README.md) | Five rounds per mode with 300 participants verified 4,754,100 remote deliveries in each mode. Each participant connected to eight neighbors. |
 | [Direct delivery across four regions](results/regional/README.md) | Groups of 24 and 48 browsers verified 777,600 deliveries across 20 rounds. In two additional runs the browsers verified 185,472 deliveries without controller scheduling. All 36 survivors independently identified the 12 participants who had disconnected. |
 | [Direct connections and recovery](results/history.md#direct-connections-and-recovery) | In a run lasting nearly seven hours, peers recovered 300 queued messages across 75 cycles. Three cycles required a retry. In a separate restrictive NAT test, both direct connections failed and the clients used mailboxes. |
 | [Installed Web and Desktop clients](results/history.md#installed-web-and-desktop-clients) | Across two five-round series, recipients applied all 40 queued messages once each despite 120 interruptions. At least one copy survived each interruption. In the group tests, two peers exchanged 300 further messages after the third peer disconnected. |
@@ -253,6 +261,8 @@ We tested direct delivery with up to **48 machines across four regions**. Each p
 | [Encrypted groups](results/history.md#encrypted-groups) | Five rounds began with 8,000 members in one group. Recipients verified 4,868,590 deliveries across 15 membership changes. Updating the keys of every remaining member took a median of 46.74 seconds. |
 
 In the 48-browser mesh, each author sent eight messages to all 47 neighbors while receiving and verifying the other authors’ messages. The 95th percentile time to complete this batch was 257 ms for signed public messages and 3.56 seconds for encrypted private messages. Median traffic sent per browser was 116 KB and 8.82 MB respectively.
+
+In the 300-participant experiment, sending eight short messages from one author in a single authenticated envelope reduced aggregate outbound traffic by 87.5% for private Waves and 72.3% for public Waves. We measured this against eight separate envelopes on the same network in the first round. Each participant received and verified 2,392 messages from the other 299 authors in each case. Private traffic fell from 57.50 MB to 7.19 MB per participant at the median. Sending a single private message still incurs the cost of a padded envelope.
 
 A complete history at the end of a test says little about how long people waited. During repeated removals from an encrypted group, the 95th percentile time from transmission until the other client read the message was 2.91 seconds. Including the time a message spent in the local send queue raised the estimate to 137.18 seconds.
 
@@ -269,7 +279,7 @@ On 28 December 2026 we ran the same installed-client experiment with the origina
 
 The clients exchanged roughly one probe per second. These runs establish neither maximum throughput nor delivery during device sleep. Two private Desktop probes took 1,016 ms in the original series. We have not identified the cause or established that rebuilding the engine resolved it.
 
-The [testing history](results/history.md) explains the workloads, failure cases and limits of each comparison. The [auditor](scripts/audit.mjs) recomputes the installed-client results from the records in this repository. The earlier load tests are documented from separate lab reports. The [build report](results/engine/README.md) documents five byte-identical WebAssembly builds and the interoperability checks between engines.
+The [testing history](results/history.md) explains the workloads, failure cases and limits of each comparison. The [auditor](scripts/audit.mjs) recomputes the installed-client, full mesh and forwarding results from the records in this repository. The earlier load tests are documented from separate lab reports. The [build report](results/engine/README.md) documents five byte-identical WebAssembly builds and the interoperability checks between engines.
 
 ## Known limitations and open problems
 
@@ -277,7 +287,7 @@ The [testing history](results/history.md) explains the workloads, failure cases 
 - **Delivery.** If a mailbox discards the last copy before the recipient retrieves it, the message is lost. The Rust example limits each store to 32 files and checks for files at least 20 minutes old when handling requests.
 - **Concurrent updates.** The mailbox and group protocols prescribe the next author. They cannot merge two histories that advanced independently during a partition.
 - **Revocation and recovery.** An isolated device cannot learn about a removal until it receives an authenticated update. Restoring an old browser profile can also restore old keys and counters. A deployment needs an independent way to detect rollback.
-- **Scale and operator cost.** A full mesh of `n` members requires `n(n−1)/2` connections. At 48 members, every author sends 47 copies. We need to measure how much bandwidth participants can save by forwarding through other peers and how much delay those extra hops introduce.
+- **Scale and operator cost.** A full mesh of `n` members requires `n(n−1)/2` connections. With eight neighbors each, 300 participants can exchange messages over 1,200 links. They still have to forward other authors' traffic. The next question is how to keep a slow or disconnected neighbor from holding up the group.
 
 ## Roadmap
 
@@ -293,6 +303,7 @@ The first priority is to preserve one logical conversation across routes. The fo
 
 | Path | Responsibility |
 | --- | --- |
+| [`src/wave-batch.mjs`](src/wave-batch.mjs), [`lab/grid.mjs`](lab/grid.mjs) | Message identity, duplicate receipts and forwarding between neighbors |
 | [`src/direct.mjs`](src/direct.mjs), [`src/mesh.mjs`](src/mesh.mjs), [`src/recover.mjs`](src/recover.mjs) | Direct sessions, group repair and mailbox recovery |
 | [`src/client.mjs`](src/client.mjs), [`src/pq.mjs`](src/pq.mjs), [`src/membership.mjs`](src/membership.mjs) | Private sessions, device authorization and membership update framing |
 | [`native/mls-wasm/`](native/mls-wasm/) | Rust MLS implementation and locked dependencies |

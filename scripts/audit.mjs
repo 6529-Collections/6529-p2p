@@ -1,5 +1,6 @@
 // Recompute the published aggregates from the redacted per-round observations.
 import assert from 'node:assert/strict'
+import { auditSparse } from './sparse-audit.mjs'
 import { auditRegional } from './regional-audit.mjs'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -194,3 +195,4 @@ auditBuilds()
 auditRounds('installed')
 auditRounds('rebuilt')
 auditRegional()
+auditSparse()

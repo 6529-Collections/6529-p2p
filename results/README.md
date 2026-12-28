@@ -1,6 +1,10 @@
 # Test results
 
-[Direct delivery across four regions](regional/README.md) · [Testing history](history.md) · [Reproducible engine builds and controls](engine/README.md)
+[Forwarding with 300 participants](sparse/README.md) · [Direct delivery across four regions](regional/README.md) · [Testing history](history.md) · [Reproducible engine builds and controls](engine/README.md)
+
+## Eight neighbors per participant, 28 December 2026
+
+The [forwarding experiment](sparse/README.md) connected 300 browser participants on 60 machines across four regions. Recipients verified each author and compared the same message arriving by different paths. The report separates connection setup, group admission, message traffic and repeated deliveries.
 
 ## Rebuilt engine · 28 December 2026, 10:35–11:46 UTC
 
