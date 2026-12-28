@@ -4,7 +4,7 @@ Suppose two people share a spreadsheet. Alice sets cell B7 to 42. Her browser re
 
 It can say that the local channel accepted the send. To say that Bob's copy changed, Alice needs evidence from Bob's application. To say the change survives a crash, she needs to know **when** Bob sends that evidence relative to the write. These are three different tests.
 
-This guide builds the second test using the current [direct module](../src/direct.mjs). It then shows what has to change for the third. Any application can use this test structure. The examples assume access to this private checkout, its locked dependencies and a disposable test environment. There is no published SDK.
+This guide uses the [direct messaging module](../src/direct.mjs) to send Alice's edit to Bob and confirm that his browser applied it. It then shows when Bob's application would need to save the edit to survive a crash. The examples run from this private checkout with its locked dependencies in a disposable test environment. There is no published SDK.
 
 ## Run a one-cell replication test
 

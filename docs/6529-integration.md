@@ -1,6 +1,6 @@
 # Integrating P2P and relays into 6529 Desktop and AI
 
-**Design proposal.** The goal is for a 6529 Desktop user to keep exchanging Wave messages directly when possible and, with consent, through selected relays when necessary. A 6529 AI node could offer reachability and temporary storage while the user's application is closed. These roles use the same general testing structure as [any other application](application-guide.md).
+We plan to build peer-to-peer messaging into 6529 Desktop and 6529 AI using the modules in this repository. Desktop users would exchange Wave messages directly when both devices are reachable. With their consent, a 6529 AI node could relay messages or store them temporarily while a recipient is offline. The [application guide](application-guide.md) shows how another application can use the same direct messaging module.
 
 The decisive test is to change the route without changing who authored a message, who may read it, or how many times it affects the conversation.
 
