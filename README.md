@@ -49,6 +49,8 @@ A **peer** is a device participating in a session. A **relay** forwards data on 
 | [Mailbox delivery](specs/mailbox.md) | Two paired devices and two selected mailbox nodes | The devices alternate turns and persist one pending item at a time. |
 | [Group repair](specs/transport.md#three-peers) | Three group members | The participants share a history. The protocol prescribes one author per turn. |
 
+The [full mesh experiment](specs/transport.md#concurrent-senders-in-a-full-mesh) uses a separate ordering rule. All participants can send concurrently within a batch. Each waits for every other active participant before advancing.
+
 These protocols currently use different session identifiers, message formats and ordering rules. Switching a live conversation between them without losing or duplicating an update remains an open integration problem.
 
 ### Establishing a connection
@@ -239,15 +241,18 @@ The optional `npm run test:engine` command builds the MLS engine twice from sour
 
 ## Testing and performance
 
-We have tested direct delivery in groups of up to three peers and relay-assisted delivery with up to 8,000 devices. In the largest public experiment, a controller sent one copy of each event to each regional relay. In the direct experiments, the test harness supplied the initial invitations. The peers established their own connections and exchanged messages without a relay.
+We tested direct delivery with up to **48 machines across four regions**. Each participant sent messages directly to the other 47 over WebRTC. The group maintained 1,128 simultaneous connections. In the earlier 8,000-device experiments, a forwarding tree or a relay distributed messages on behalf of their authors.
 
 | Experiment | What we measured |
 | --- | --- |
+| [Direct delivery across four regions](results/regional/README.md) | Groups of 24 and 48 browsers verified 777,600 deliveries across 20 rounds. In two additional runs the browsers verified 185,472 deliveries without controller scheduling. All 36 survivors independently identified the 12 participants who had disconnected. |
 | [Direct connections and recovery](results/history.md#direct-connections-and-recovery) | In a run lasting nearly seven hours, peers recovered 300 queued messages across 75 cycles. Three cycles required a retry. In a separate restrictive NAT test, both direct connections failed and the clients used mailboxes. |
 | [Installed Web and Desktop clients](results/history.md#installed-web-and-desktop-clients) | Across two five-round series, recipients applied all 40 queued messages once each despite 120 interruptions. At least one copy survived each interruption. In the group tests, two peers exchanged 300 further messages after the third peer disconnected. |
 | [Public message distribution](results/history.md#public-message-distribution) | Five rounds with 8,000 simulated readers on one machine verified 1,120,000 deliveries. In a separate MySQL experiment, 8,000 clients reconnected through one port in 4.56–5.64 seconds per round. |
 | [Six hours across four regions](results/history.md#six-hours-across-four-regions) | Eight relays served 8,000 simulated subscribers. All subscribers eventually received all 326,732 signed events. At one point the slowest subscriber fell 4,130 events behind. |
 | [Encrypted groups](results/history.md#encrypted-groups) | Five rounds began with 8,000 members in one group. Recipients verified 4,868,590 deliveries across 15 membership changes. Updating the keys of every remaining member took a median of 46.74 seconds. |
+
+In the 48-browser mesh, each author sent eight messages to all 47 neighbors while receiving and verifying the other authors’ messages. The 95th percentile time to complete this batch was 257 ms for signed public messages and 3.56 seconds for encrypted private messages. Median traffic sent per browser was 116 KB and 8.82 MB respectively.
 
 A complete history at the end of a test says little about how long people waited. During repeated removals from an encrypted group, the 95th percentile time from transmission until the other client read the message was 2.91 seconds. Including the time a message spent in the local send queue raised the estimate to 137.18 seconds.
 
@@ -272,7 +277,7 @@ The [testing history](results/history.md) explains the workloads, failure cases 
 - **Delivery.** If a mailbox discards the last copy before the recipient retrieves it, the message is lost. The Rust example limits each store to 32 files and checks for files at least 20 minutes old when handling requests.
 - **Concurrent updates.** The mailbox and group protocols prescribe the next author. They cannot merge two histories that advanced independently during a partition.
 - **Revocation and recovery.** An isolated device cannot learn about a removal until it receives an authenticated update. Restoring an old browser profile can also restore old keys and counters. A deployment needs an independent way to detect rollback.
-- **Scale and operator cost.** The largest direct group documented here has three members. The 8,000-device experiments used forwarding trees or relays. We still need measurements of per-peer bandwidth, storage and connection counts as groups grow.
+- **Scale and operator cost.** A full mesh of `n` members requires `n(n−1)/2` connections. At 48 members, every author sends 47 copies. We need to measure how much bandwidth participants can save by forwarding through other peers and how much delay those extra hops introduce.
 
 ## Roadmap
 

@@ -1,6 +1,6 @@
 # Test results
 
-[Testing history](history.md) · [Reproducible engine builds and controls](engine/README.md)
+[Direct delivery across four regions](regional/README.md) · [Testing history](history.md) · [Reproducible engine builds and controls](engine/README.md)
 
 ## Rebuilt engine · 28 December 2026, 10:35–11:46 UTC
 

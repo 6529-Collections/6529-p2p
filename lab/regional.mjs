@@ -333,6 +333,26 @@ export async function member(mode, id, n, remote) {
       return roster
     },
     burst,
+    // A single evaluation per browser. Only departing nodes are told to exit.
+    // Survivors learn the new active set from channel closures, never from the driver.
+    async autonomous(depart) {
+      const observations = []
+      for (const width of [1, 4, 8, 8]) observations.push(await burst(width))
+      if (depart) {
+        // Let the last agreement frames drain before closing the channels.
+        await wait(1500)
+        this.close()
+        return { observations, gone: null }
+      }
+      // A bounded observation window between batches, not a membership vote.
+      await wait(5000)
+      const gone = others.filter((j) => edges[j].lost())
+      ok(gone.length > 0 && gone.length <= n / 3, 'departure-window')
+      active = ids.filter((i) => !gone.includes(i))
+      for (const width of [4, 8, 4, 8, 4, 8])
+        observations.push(await burst(width))
+      return { observations, gone }
+    },
     async survivors(gone) {
       ok(!gone.includes(id) && gone.length > 0, 'survivor')
       for (let t = 0; t < 200 && gone.some((j) => !edges[j].lost()); t++)

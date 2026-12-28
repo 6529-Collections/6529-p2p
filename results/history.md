@@ -4,7 +4,7 @@ From 25 to 28 December 2026 we tested three ways to distribute a message. In a f
 
 These experiments used synthetic identities and traffic. A delivery counted once per recipient, so one message could account for thousands of deliveries. The public load test checked the bytes and sequence at each subscriber. The encrypted group tests required each recipient to decrypt and authenticate its copy. The direct tests checked the route and the application receipt.
 
-The [installed-client records](README.md) and [engine build receipts](engine/README.md) are available here. The preceding experiments are summaries of separate lab reports. The repository does not include their raw logs or a way to reproduce those deployments. We report failed attempts separately where the records distinguish them.
+The [installed-client records](README.md), [regional mesh measurements](regional/README.md) and [engine build receipts](engine/README.md) are available here. The earlier experiments are summaries of separate lab reports. The repository does not include their raw logs or a way to reproduce those deployments. We report failed attempts separately where the records distinguish them.
 
 ## Public message distribution
 
@@ -172,13 +172,17 @@ In each round, each application queued one public and one private message for th
 
 For the [direct latency comparison](../README.md#direct-round-trip-latency), both mailbox processes stopped. The hidden clients verified the selected UDP paths and exchanged roughly one probe per second. The two longest observations in the original series occurred on Desktop in private rounds two and four. Neither recurred in the rebuilt series. The runs did not isolate their cause.
 
+## Direct distribution across four regions
+
+The three-peer experiment established that two members could continue after a third helped repair a broken connection. The [regional experiment](regional/README.md) tested concurrent senders with one browser per machine in four regions. The 24-member group had 276 direct links. The 48-member group had 1,128. Both used the same messaging engine as the installed trials but ran in headless Chromium on Linux.
+
 ## Reproduction and evidence
 
 The first local rebuild exchanged authenticated private messages with the committed engine but produced different WebAssembly bytes. The [revised build procedure](../specs/reproduction.md#why-the-old-builds-differed) removed variation from dependency paths. [Five clean builds](engine/README.md) across the working checkout, a relocated copy and a fresh clone produced the same 2,474,124-byte module on the reference Windows toolchain. Each build also checked the normalized JavaScript bindings and tested message exchange in both directions.
 
 | Command | What it checks |
 | --- | --- |
-| `npm run test:evidence` | The [auditor](../scripts/audit.mjs) recomputes counts, outage minimums and percentiles from ten redacted round records and checks the recorded engine build receipts. |
+| `npm run test:evidence` | The [auditor](../scripts/audit.mjs) recomputes counts, outage minimums and percentiles from ten redacted round records and checks the recorded engine build receipts. It also [checks the regional measurements](../scripts/regional-audit.mjs). |
 | `npm run check` | The local suite checks signatures, discovery, driver recovery, the evidence records, the application example, browser exchanges, mailbox retries and three-peer repair. |
 | `npm run test:engine` | With the [reference toolchain](engine/README.md), this builds the engine twice and compares the outputs with the pinned files. |
 

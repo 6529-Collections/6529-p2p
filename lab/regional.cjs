@@ -6,11 +6,20 @@ const crypto = require('node:crypto')
 const assert = require('node:assert/strict')
 const [out, howMany = '1', kind = 'both', size = '4', startAt = '1'] =
   process.argv.slice(2)
+const autonomous = process.argv[7] === '--autonomous'
 const rounds = Number(howMany),
   n = Number(size),
   remote = process.env.REGIONAL_RUN === '1'
-assert([4, 8, 12, 16, 20, 24, 28, 32, 48].includes(n) && rounds >= 1 && rounds <= 5)
+assert(
+  [4, 8, 12, 16, 20, 24, 28, 32, 48].includes(n) && rounds >= 1 && rounds <= 5,
+)
 assert(['both', 'public', 'private'].includes(kind))
+assert(!autonomous || (remote && n === 48 && rounds === 1 && kind === 'both'))
+assert(
+  Number.isInteger(rounds) &&
+    Number.isInteger(Number(startAt)) &&
+    Number(startAt) > 0,
+)
 const bundles = buildSync({
   entryPoints: ['lab/regional.mjs'],
   bundle: true,
@@ -25,6 +34,7 @@ const script = Buffer.from(bundles)
 const ids = Array.from({ length: n }, (_, i) => i)
 const record = {
   version: 1,
+  autonomous,
   remote,
   n,
   rounds,
@@ -242,6 +252,38 @@ async function run() {
       const tj = Date.now()
       assert.equal(new Set(await all(ids, 'join')).size, 1)
       item.joinMs = Date.now() - tj
+      if (autonomous) {
+        checkpoint('autonomous')
+        const gone = ids.filter((i) => i % 4 === 0)
+        const kept = ids.filter((i) => !gone.includes(i))
+        const reports = await Promise.all(
+          ids.map((i) => call(i, 'autonomous', gone.includes(i))),
+        )
+        item.gone = gone
+        item.observed = reports.map((report, i) => {
+          assert.deepEqual(report.gone, gone.includes(i) ? null : gone)
+          assert.equal(report.observations.length, gone.includes(i) ? 4 : 10)
+          return report.gone
+        })
+        for (const [k, width] of [1, 4, 8, 8, 4, 8, 4, 8, 4, 8].entries()) {
+          const active = k < 4 ? ids : kept
+          const rows = active.map((i) => reports[i].observations[k])
+          assert.equal(new Set(rows.map((row) => row.head)).size, 1)
+          assert(
+            rows.every(
+              (row, i) =>
+                row.id === active[i] &&
+                row.verified === width * (active.length - 1),
+            ),
+          )
+          item.bursts.push({ width, rows })
+        }
+        await all(kept, 'close')
+        assert.equal(blocked, 0)
+        item.done = new Date().toISOString()
+        checkpoint('completed')
+        continue
+      }
       const burst = async (list, width) => {
         checkpoint('burst-' + item.bursts.length)
         const rows = await all(list, 'burst', width)
