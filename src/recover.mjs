@@ -231,6 +231,18 @@ export async function recover(mode, id, resume, across = false) {
     await save()
     return true
   }
+  // The other device can lose our receipt after we have queued a reply. Its
+  // repeated body needs the saved receipt again. Nothing else changes.
+  const repeat = async () => {
+    const at = state.seq - 1
+    ok(state.received?.ack[0][3] === at, 'pending')
+    const box = await slot(at, 'body'),
+      packet = await mail('get', box)
+    if (!Array.isArray(packet)) return
+    ok((await digest(packet)) === state.received.hash, 'substitution')
+    const r = await mail('put', await slot(at, 'receipt'), state.received.ack)
+    if (['stored', 'duplicate'].includes(r)) await mail('ack', box, packet)
+  }
   const setup = async (pins) => {
     ok(
       !resume && pins[id] === pin && pins[0] !== pins[1] && pins.length === 2,
@@ -457,7 +469,10 @@ export async function recover(mode, id, resume, across = false) {
       return mail('put', await slot(state.seq, 'body'), state.pending.packet)
     },
     async receive() {
-      ok(!state.pending, 'pending')
+      if (state.pending) {
+        await repeat()
+        return status()
+      }
       if (state.cleanup) {
         await reconcile()
         return status()
