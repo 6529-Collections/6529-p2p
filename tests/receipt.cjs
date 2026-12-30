@@ -135,6 +135,26 @@ async function trial(mode, browsers) {
   await call(1, "flush");
   const reply = await call(0, "receive");
   assert.equal(reply.next, 2);
+  // 6. Finish the exchange. Device 0 deposits the receipt for the reply when
+  //    it received it; the mailbox test double already holds it. Device 1
+  //    confirms the read and both cleanup intents drain. Both mailboxes end
+  //    empty and the final tips agree: the whole exchange is confirmed on both
+  //    devices.
+  await call(1, "confirmRead");
+  const done = await Promise.all([0, 1].map((i) => call(i, "status")));
+  for (const s of done) assert(!s.queued && !s.cleanup);
+  assert.deepEqual(
+    done.map((s) => s.next),
+    [2, 2],
+  );
+  assert.deepEqual(
+    done.map((s) => s.tip),
+    [done[0].tip, done[0].tip],
+  );
+  assert.deepEqual(
+    mail.map((m) => m.size),
+    [0, 0],
+  );
   assert.equal(blocked, 0);
   await both("close");
   for (const p of pages) await p.context().close();

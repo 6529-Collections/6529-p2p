@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs && node tests/discovery.cjs",
-    "test:browser": "npm run build && node tests/browser.cjs && node tests/restart.cjs",
+    "test:browser": "npm run build && node tests/browser.cjs && node tests/restart.cjs && node tests/receipt.cjs",
     "test:evidence": "node scripts/audit.mjs",
     "test:engine": "python -I scripts/check-engine.py --repeat 2",
     "test:driver": "node tests/driver.cjs",
