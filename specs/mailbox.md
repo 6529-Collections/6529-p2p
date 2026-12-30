@@ -12,7 +12,7 @@ The group handle comes from the digest of `["mail-v1", mode, orderedPins]`. Each
 
 1. Persist the pending packet before sending. A missing mailbox leaves it queued. Send the same packet again after restart. A storage acknowledgment does not mean the recipient has read it.
 2. The recipient checks the issuer and history, then saves the new state, packet digest, signed receipt and cleanup intent together. On retransmission, require the same digest and reuse the saved receipt. Never apply the same MLS item twice.
-3. Deposit the receipt before removing the body. A failed write or removal leaves cleanup pending. Retry cleanup after restoring the same state. The sender verifies the receipt against its pending item before clearing the outbox.
+3. Deposit the receipt before removing the body. A failed write or removal leaves cleanup pending. Retry cleanup after restoring the same state. The sender verifies the receipt against its pending item before clearing the outbox. The receipt can expire after the recipient has queued a reply. When the previous body arrives again, the recipient deposits the saved receipt and keeps its own pending item.
 4. A slot is the hex SHA-256 digest of `["wave-mail-v1", group, kind, sequence]`. Kinds are `body` or `receipt`. Each custody peer accepts at most 32 files and rejects payloads over 65,536 serialized bytes. The lab removes files aged at least 1,200 seconds when processing a mailbox request. This is neither guaranteed retention nor guaranteed secure deletion.
 5. No surviving copy means no delivery. A permanently unreachable pair needs a reachable participant willing to store or forward the item. An unaffiliated peer has no obligation to do so.
 
