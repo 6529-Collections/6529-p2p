@@ -92,7 +92,7 @@ export async function recover(mode, id, resume, across = false) {
     priv
       ? authenticate(peer, 'possession', f, s)
       : ok(await cryptoBox.verify(sig, otherKey, bytes(s), enc(f)), 'signature')
-  const save = async () => {
+  const commit = async () => {
     ok(active, 'closed')
     const raw = priv ? d.exportState() : null
     const value = enc([
@@ -121,6 +121,16 @@ export async function recover(mode, id, resume, across = false) {
     }
     await done
     version++
+  }
+  // After a failed save, memory is ahead of the saved record. Stop here, so
+  // that no packet or receipt leaves for a change that a restart would undo.
+  const save = async () => {
+    try {
+      await commit()
+    } catch (e) {
+      active = false
+      throw e
+    }
   }
   if (resume) {
     key = old.key
@@ -187,6 +197,7 @@ export async function recover(mode, id, resume, across = false) {
     cleanup: !!state?.cleanup,
   })
   const mail = async (op, box, packet) => {
+    ok(active, 'closed')
     const r = await fetch('/wave-mail', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -291,6 +302,7 @@ export async function recover(mode, id, resume, across = false) {
     return probe()
   }
   async function probe() {
+    ok(active, 'closed')
     ok(!state.pending && !state.cleanup, 'pending')
     if (!edge) edge = await link.edge()
     const code = await link.code()

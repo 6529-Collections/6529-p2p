@@ -109,7 +109,7 @@ function database(id) {
       function commit() {
         const fault = next && world.fault(world.steps++, 'save')
         if (fault === 'crash before') return crash()
-        if (!next) return tx.onabort()
+        if (!next || fault === 'full') return tx.onabort()
         world.disk[id] = next
         if (fault === 'crash after') return crash()
         tx.oncomplete()
@@ -185,6 +185,31 @@ async function finish(goal) {
       assert.deepEqual(packet, reader.received.ack)
 }
 
+const saves = (kind) => (_, op) => (op === 'save' ? kind : null)
+
+test('A sender stops after a failed save and sends nothing', async () => {
+  await start(saves('full'))
+  const peers = []
+  await assert.rejects(call(peers, 0, 'enqueue'), /state-conflict/)
+  await assert.rejects(call(peers, 0, 'flush'), /closed/)
+  await assert.rejects(call(peers, 0, 'probe'), /closed/)
+  assert.equal(world.mail[1].size, 0)
+  await finish(1)
+})
+
+test('A reader stops after a failed save and sends no receipt', async () => {
+  await start()
+  const peers = []
+  await call(peers, 0, 'enqueue')
+  await call(peers, 0, 'flush')
+  world.fault = saves('full')
+  await assert.rejects(call(peers, 1, 'receive'), /state-conflict/)
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(call(peers, 1, 'receive'), /closed/)
+  assert.deepEqual([world.mail[0].size, world.mail[1].size], [0, 1])
+  await finish(1)
+})
+
 for (const queued of [false, true])
   test(
     'A reader sends an expired receipt again ' +
@@ -232,7 +257,7 @@ test('A reader with a queued reply refuses another body in the same place', asyn
   await assert.rejects(call(peers, 1, 'receive'), /substitution/)
 })
 
-test('One stop or lost request at any step loses and repeats no message', async () => {
+test('One stop, lost request or failed save loses and repeats no message', async () => {
   const script = [0, 1].flatMap((from) => [
     [from, 'enqueue'],
     [from, 'flush'],
@@ -256,7 +281,7 @@ test('One stop or lost request at any step loses and repeats no message', async 
     for (const kind of [
       'crash before',
       'crash after',
-      ...(op === 'save' ? [] : ['lost', 'answer lost']),
+      ...(op === 'save' ? ['full'] : ['lost', 'answer lost']),
     ])
       await exchange((n) => (n === at ? kind : null)).catch((e) => {
         throw Error(`${kind} at step ${at} (${op})`, { cause: e })
