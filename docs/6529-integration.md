@@ -57,6 +57,14 @@ Next, have one relay selectively refuse a sender's packets while continuing to s
 
 Finally, repeat the exchange with all hosted 6529 services disconnected. Record separately what existing members can do, whether a new member can join and whether a removed member can regain access. An established session can survive an outage even when new members cannot join.
 
+## Client event references and transport batches
+
+The [Client event-reference characterization](../tests/client-event-references.test.mjs) carries opaque event IDs projected from the [Client's pinned public test vectors](https://github.com/6529-Collections/6529-client/blob/c1be805ff131b29e73d0a2c3f17312bcb30ab2ef/crates/events/tests/vectors/interim-v1/events.json). The test-only packet-open callback does not authenticate packets. It exercises the public and private mode labels, not their cryptography, and checks that the same references produce the same author history across batching, exact retries and missing-prefix recovery. A new receiver still needs replay; this is not persisted-state recovery.
+
+To reproduce the projection, run `node scripts/project-client-event-references.mjs events.json` with the local copy of the pinned Client fixture. It refuses a different Git blob and makes no network requests.
+
+A Client event names a Wave with a UUID, while the laboratory batch takes a lowercase 32-byte hexadecimal Wave ID. A full fixture record can also exceed the batch's per-text byte limit, although that record is not a proposed on-wire representation. The integration needs a versioned representation and an authenticated mapping of Wave, device and author identifiers. Keep signed Client event bytes and application validation separate from transport delivery; do not count a receipt as acceptance of a Client event unless its authentication and authorization checks passed and the result was persisted.
+
 ## Next experiment for Desktop and AI
 
 Start with two already authorized devices and one synthetic operation. This experiment deliberately spans the direct and mailbox paths. The existing tests exercise its components separately.
