@@ -82,6 +82,20 @@ test('Batch boundaries do not change author history', async () => {
   await first
 })
 
+test('Single-message batches enforce both raw UTF-8 and 3,500-byte serialized limits after JSON escaping', () => {
+  const serializedBytes = (v) =>
+    new TextEncoder().encode(JSON.stringify(v)).length
+  const one = (mode, seq, text) => batch(wave, mode, author, seq, wave, [text])
+  assert.equal(serializedBytes(one('public', 0, '"'.repeat(1633))), 3500)
+  assert.throws(() => one('public', 0, '"'.repeat(1634)), /batch-size/)
+  assert.equal(serializedBytes(one('private', 0, '"'.repeat(1632))), 3499)
+  assert.throws(() => one('private', 0, '"'.repeat(1633)), /batch-size/)
+  assert.equal(serializedBytes(one('public', 10, '"'.repeat(1632))), 3499)
+  assert.throws(() => one('public', 10, '"'.repeat(1633)), /batch-size/)
+  assert.throws(() => one('public', 0, '"'.repeat(2048)), /batch-size/)
+  assert.equal(serializedBytes(one('public', 0, '\u{1F642}'.repeat(512))), 2282)
+})
+
 test('300 participants converge over 1200 cross-machine links with direct and forwarded duplicates', async () => {
   const ids = Array.from({ length: size }, (_, i) => i)
   const pending = new Map()
