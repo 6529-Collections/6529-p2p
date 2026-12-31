@@ -38,3 +38,40 @@ test('Missing recipients, duplicate rounds, skipped links or replay effects inva
     assert.throws(() => summarize(changed))
   }
 })
+
+test('Sparse burst regional and per-round p95 breakdown matches run-1.json', () => {
+  const p95 = (xs) =>
+    [...xs].sort((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 1]
+  const run = records[0].results
+  const expectedRegional = [
+    ['public', 1, 1015, [1039, 812, 914, 942]],
+    ['public', 8, 1074, [1076, 958, 947, 1090]],
+    ['private', 1, 4057, [4090, 3593, 3803, 4127]],
+    ['private', 8, 4171, [4176, 3692, 3922, 4239]],
+  ]
+  for (const [mode, width, pooled, byRegion] of expectedRegional) {
+    const rounds = run.filter((r) => r.mode === mode)
+    const rows = rounds.flatMap((r) =>
+      r.bursts
+        .find((b) => b.count === 1 && b.width === width)
+        .rows.map((v, id) => ({ ...v, region: id % 4 })),
+    )
+    assert.equal(p95(rows.map((v) => v.ms)), pooled)
+    assert.deepEqual(
+      [0, 1, 2, 3].map((reg) =>
+        p95(rows.filter((v) => v.region === reg).map((v) => v.ms)),
+      ),
+      byRegion,
+    )
+  }
+  const privateRounds = run
+    .filter((r) => r.mode === 'private')
+    .map((r) =>
+      p95(
+        r.bursts
+          .find((b) => b.count === 1 && b.width === 8)
+          .rows.map((v) => v.ms),
+      ),
+    )
+  assert.deepEqual(privateRounds, [4183, 4153, 4212, 4145, 4129])
+})

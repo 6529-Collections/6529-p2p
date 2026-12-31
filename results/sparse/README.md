@@ -34,6 +34,19 @@ We repeated the single message and batched workloads in every round. Each row be
 
 Completion time starts before sealing and ends after the receiving browser has checked every author's packet, replayed the duplicate packets and computed its final history digest. It includes time waiting for neighbors. It excludes connection setup, admission, controller comparison, durable writes and any wait to fill the batch. This is a whole-burst completion time. Individual messages may arrive earlier. The browser reports bytes from the selected ICE candidate pairs, which can include protocol overhead and retransmission. These counters do not measure billed traffic.
 
+### Regional and per-round variability
+
+Grouping the ordered per-browser observations in [run-1.json](run-1.json) by the first grid coordinate (`id % 4` in [grid.mjs](../../lab/grid.mjs), 375 observations per region across five rounds, nearest-rank p95) shows how tail completion time varied across regions:
+
+| Burst | Pooled p95 | Region 0 | Region 1 | Region 2 | Region 3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Public 1x1 | 1,015 ms | 1,039 ms | 812 ms | 914 ms | 942 ms |
+| Public 1x8 | 1,074 ms | 1,076 ms | 958 ms | 947 ms | 1,090 ms |
+| Private 1x1 | 4,057 ms | 4,090 ms | 3,593 ms | 3,803 ms | 4,127 ms |
+| Private 1x8 | 4,171 ms | 4,176 ms | 3,692 ms | 3,922 ms | 4,239 ms |
+
+Per-round pooled private 1x8 p95 completion times were 4,183 ms, 4,153 ms, 4,212 ms, 4,145 ms and 4,129 ms. Because participants share hosts and the synchronized workload, these figures are not independent regional estimates and do not establish causation; the 1,500 pooled browser observations should not be treated as independent runs. Likewise, the 8x1 comparison came from round one only, so future churn or slow-peer experiments should retain a region-and-round breakdown alongside pooled p95 and repeat workloads in alternating order.
+
 ## Setup and failures
 
 | Mode | Median link setup | Median membership setup | Links retried | Verified deliveries |
