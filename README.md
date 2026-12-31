@@ -280,7 +280,7 @@ The [direct module](src/direct.mjs) exposes a browser endpoint. The host applica
 
 The receiver calls `onMessage` synchronously. If processing requires an asynchronous database write, the application must queue the work and wait for the transaction to commit before sending a persistence receipt.
 
-The [runnable example](docs/application-guide.md#run-a-one-cell-replication-test) sends a cell edit from one browser to another. The second browser sets B7 to 42 in memory. The test inspects the cell and application count before allowing the receiver to reply. An implementation that simply echoes the edit would fail this check.
+The [runnable example](docs/application-guide.md#run-a-one-cell-replication-test) sends a cell edit from one browser to another. The second browser sets B7 to 42 in memory. The test inspects the cell and application count before allowing the receiver to reply. An implementation that only echoes the edit fails this check.
 
 ## Integration into 6529
 
@@ -382,7 +382,7 @@ The [testing history](results/history.md) explains the workloads, failure cases 
 The first priority is to preserve one logical conversation across routes. The following milestones describe what a successful implementation must demonstrate.
 
 1. **Retry across routes.** Deliver an update directly, lose the receipt, restart the sender and retry through a mailbox. The receiver must return the original result without applying the update again. Reusing the same operation ID with different content must fail.
-2. **Verify independence from a common provider.** Have participants run their own nodes and exchange messages while hosted services are available. Verify which systems actually handle discovery, authorization and delivery. Then disconnect the hosted services, restart both clients and repeat. Record every remaining dependency and what happens when authorization expires.
+2. **Verify independence from a common provider.** Have participants run their own nodes and exchange messages while hosted services are available. Verify which systems handle discovery, authorization and delivery. Then disconnect the hosted services, restart both clients and repeat. Record every remaining dependency and what happens when authorization expires.
 3. **Test independent networks.** Repeat the public and private exchanges across home broadband, cellular and restrictive NATs. Include failed attempts in connection rates and measure delivery after device sleep and network changes.
 4. **Recover group state.** Remove a device during a partition, rotate the group keys and restore an older profile. Verify that stale state cannot authorize new messages or decrypt subsequent group traffic.
 5. **Measure the cost of participation.** Increase group size and churn while recording time to receipt, per-device traffic, relay storage and recovery time after losing a peer.
